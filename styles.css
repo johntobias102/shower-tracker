@@ -430,7 +430,7 @@ ol.steps li { margin: 6px 0; line-height: 1.4; }
 .badge .tier { display: inline-block; margin-top: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .tier.common { color: var(--muted); }
 .tier.rare { color: var(--accent); }
-.tier.epic { color: #a855f7; }
+.tier.epic { color: #f0abfc; }
 .tier.legendary { color: var(--shield); }
 
 /* ---------- Barcode scanner ---------- */
