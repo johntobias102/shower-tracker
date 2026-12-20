@@ -22,7 +22,20 @@ function migrate(db, oldVersion, tx) {
     // Gear: products and tools. Shower entries list the gear ids used.
     db.createObjectStore("gear", { keyPath: "id" });
   }
-  // if (oldVersion < 3) { ... next migration ... }
+  if (oldVersion >= 1 && oldVersion < 3) {
+    // Mouthwash splits into morning and night, like brushing. The old item keeps
+    // its id (and its history) as the morning one; night slots in right after it.
+    const store = tx.objectStore("items");
+    store.getAll().onsuccess = (e) => {
+      const all = e.target.result;
+      const mw = all.find((i) => i.id === "mouthwash");
+      if (!mw || all.some((i) => i.id === "mouthwash_pm")) return;
+      if (mw.name === "Mouthwash") store.put({ ...mw, name: "Mouthwash (morning)" });
+      all.filter((i) => i.order > mw.order).forEach((i) => store.put({ ...i, order: i.order + 1 }));
+      store.put({ ...mw, id: "mouthwash_pm", name: "Mouthwash (night)", order: mw.order + 1, builtIn: false });
+    };
+  }
+  // if (oldVersion < 4) { ... next migration ... }
 }
 
 function seedDefaults(tx) {

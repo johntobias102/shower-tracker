@@ -5,7 +5,7 @@
 export const APP_NAME = "Shower Tracker";
 
 // Bump when the IndexedDB layout changes, and add a step in db.js migrate().
-export const SCHEMA_VERSION = 2; // v2 added the gear store
+export const SCHEMA_VERSION = 3; // v2 added the gear store, v3 split mouthwash into morning and night
 
 // The built-in shower item. It cannot be removed and is the only streak driver.
 export const SHOWER_ID = "shower";
@@ -54,7 +54,8 @@ export const DEFAULT_ITEMS = [
   { id: SHOWER_ID,  name: "Shower",              points: 50, cadence: "daily",  countsForFullRoutine: true,  builtIn: true },
   { id: "teeth_am", name: "Brush teeth (morning)", points: 5, cadence: "daily",  countsForFullRoutine: true },
   { id: "teeth_pm", name: "Brush teeth (night)",   points: 5, cadence: "daily",  countsForFullRoutine: true },
-  { id: "mouthwash", name: "Mouthwash",            points: 5, cadence: "daily",  countsForFullRoutine: true },
+  { id: "mouthwash", name: "Mouthwash (morning)",  points: 5, cadence: "daily",  countsForFullRoutine: true },
+  { id: "mouthwash_pm", name: "Mouthwash (night)", points: 5, cadence: "daily",  countsForFullRoutine: true },
   { id: "face",     name: "Wash face",             points: 5, cadence: "daily",  countsForFullRoutine: true },
   { id: "ears",     name: "Clean ears",            points: 5, cadence: "weekly", countsForFullRoutine: false },
   { id: "shave",    name: "Shave or trim",         points: 10, cadence: "weekly", countsForFullRoutine: false },

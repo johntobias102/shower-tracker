@@ -3,7 +3,8 @@
 import { computeAll, addDays, levelFor } from "./scoring.js";
 import { DEFAULT_ITEMS, DEFAULT_SETTINGS } from "./config.js";
 
-const items = DEFAULT_ITEMS;
+// The worked example in the brief predates the night mouthwash, so tests use the original list.
+const items = DEFAULT_ITEMS.filter((i) => i.id !== "mouthwash_pm");
 const settings = { ...DEFAULT_SETTINGS };
 
 // Build an entry at a local date and "HH:MM".
@@ -275,4 +276,10 @@ test("Full House on the day the last door opens", () => {
   const feb = EVENTS.find((e) => e.id === "doors-2027-02");
   const r = run(log("2027-02-01", showerDays(28)), "2027-02-28", { events: [feb] });
   eq(r.badgeDates.full_house, "2027-02-28", "date"); eq(r.badgeCounts.full_house, 1, "count");
+});
+test("Night mouthwash counts toward the full routine by default", () => {
+  const r = computeAll({ items: DEFAULT_ITEMS, days: log(MON, [[["shower"], ["teeth_am"], ["teeth_pm"], ["mouthwash"], ["face"]]]), settings, today: MON, events: [] });
+  eq(r.dayResults[MON].fullRoutine, false, "missing night mouthwash");
+  const r2 = computeAll({ items: DEFAULT_ITEMS, days: log(MON, [[["shower"], ["teeth_am"], ["teeth_pm"], ["mouthwash"], ["mouthwash_pm"], ["face"]]]), settings, today: MON, events: [] });
+  eq(r2.dayResults[MON].fullRoutine, true, "all six");
 });

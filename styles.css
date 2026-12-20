@@ -513,3 +513,4 @@ ul.summary li { display: flex; gap: 10px; align-items: center; min-height: 40px;
 ul.summary li:last-child { border-bottom: 0; }
 .twist .grow { flex: 1; min-width: 0; }
 .twist .sub { display: block; font-size: 12px; color: var(--muted); }
+.chip.idea { border-style: dashed; background: transparent; color: var(--muted); }
