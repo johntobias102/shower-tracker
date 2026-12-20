@@ -10,10 +10,10 @@ import * as badges from "./views/badges.js";
 import * as skin from "./views/skin.js";
 import * as settings from "./views/settings.js";
 import * as gear from "./views/gear.js";
-import * as event from "./views/event.js";
+import * as day from "./views/day.js";
 
-const VIEWS = { today, stats, badges, skin, settings, gear, event };
-const TABS = ["today", "stats", "gear", "badges", "skin"]; // settings and event open from Today
+const VIEWS = { today, stats, badges, skin, settings, gear, day };
+const TABS = ["today", "stats", "gear", "badges", "skin"]; // settings and day open from Today
 const view = document.getElementById("view");
 const tabbar = document.querySelector(".tabbar");
 
@@ -22,9 +22,9 @@ export const state = {
   data: null,          // raw log from IndexedDB
   result: null,        // everything scoring.js derives
   today: todayKey(),
-  selectedDate: todayKey(), // the day shown on Today (can be a past day in the edit window)
+  selectedDate: todayKey(), // the day open in the day screen
   tab: "today",
-  lastTab: "today",    // where Back goes from settings and event
+  lastTab: "today",    // where Back goes from settings and day
   openedAt: Date.now(), // when the app was last opened (for Speed Logger)
 };
 
@@ -87,10 +87,8 @@ export function go(tab) {
   if (!VIEWS[tab]) tab = "today";
   if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
   if (TABS.includes(state.tab) && !TABS.includes(tab)) state.lastTab = state.tab;
-  const keepDay = state.tab !== "today" && !TABS.includes(state.tab); // coming back from gear/event
   state.tab = tab;
   VIEWS[tab].onEnter?.(); // let a screen reset its own state when opened
-  if (tab === "today" && !keepDay) state.selectedDate = state.today;
   window.scrollTo(0, 0);
   render();
 }

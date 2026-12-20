@@ -170,7 +170,7 @@ export function render(root, ctx) {
     h("b", "Ratings and tags"),
     tagList.length
       ? h("div.chips", tagList.map(([id, n]) => h("span.chip", `${TAGS.find((t) => t.id === id)?.label || id} × ${n}`)))
-      : h("p.small.muted", "Rate and tag a shower on Today to see your top tags here."),
+      : h("p.small.muted", "Rate and tag a shower from its day to see your top tags here."),
     s.topGear ? h("p.small", { style: "margin:8px 0 0" }, `Most-used gear: ${s.topGear}`) : null);
 
   // ---- Share cards ----

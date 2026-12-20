@@ -18,18 +18,25 @@ stays in IndexedDB on the phone.
 | `backup.js` | Export to one JSON file (share sheet or download) and import (Replace or Merge). |
 | `app.js` | Startup, tabs, recompute on every change, midnight rollover, update bar. |
 | `ui.js` | DOM helper and the one-at-a-time celebration card. |
-| `views/*.js` | One module per screen: Today, Stats, Badges, Skin, Settings, plus Gear and Event (opened from Today). |
+| `views/*.js` | One module per screen. `today.js` is the home calendar; tapping a date opens `day.js`, where you log that day. Plus Stats, Gear, Badges, Skin, Settings. |
 | `sw.js` | Offline cache. **Bump `CACHE` on every deploy** so phones get the update bar. |
 | `tests.html` / `tests.js` | Scoring tests in the browser. `node tests-node.mjs` runs the same tests in a terminal. |
 | `tools/make_icons.py` | Regenerates the PNG icons (Python standard library only). |
 
-## Events
+## The calendar
 
-Events live in `EVENTS` in `config.js`: a start date, one twist per day, a
-reward emoji per door, and two badges. Any shower opens the day's door; doing
-the twist earns a star worth `POINTS.eventStar`. To add the next event, copy
-the January block, change the id, name, dates and twists, and add its badges
-to `BADGES`.
+Every month is a calendar of doors, generated in `config.js` (`monthEvent`,
+`EVENTS` for 2026–2030). Any shower opens that day's door and shows its reward
+emoji; doing the day's twist earns a star worth `POINTS.eventStar`. Opening
+every door in a month earns Full House; every star earns Perfect Month.
+January 2027 is a special Fresh Start event with its own badges. Edit
+`MONTH_TWISTS`, `MONTH_REWARDS` and `MONTH_EMOJI` to change them.
+
+## Look
+
+White type and frosted panels on a blue gradient, the same as the share
+cards. Settings → Look: Light is bright blue, Dark is deep blue, Auto follows
+the phone.
 
 ## Renaming
 

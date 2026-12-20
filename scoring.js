@@ -203,8 +203,9 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
       er.days[key] = { door, star };
       if (door) er.doors += 1;
       if (star) er.stars += 1;
-      if (ev.doorsBadge && er.doors >= ev.doorsBadge.need) earn(ev.doorsBadge.id, key);
-      if (ev.starsBadge && er.stars >= ev.days.length) earn(ev.starsBadge.id, key);
+      // Badge on the day the count is reached (repeatable ones count each month).
+      if (ev.doorsBadge && door && er.doors === ev.doorsBadge.need) count(ev.doorsBadge.id, key);
+      if (ev.starsBadge && star && er.stars === ev.days.length) count(ev.starsBadge.id, key);
       event = { id: ev.id, door, star };
     }
 

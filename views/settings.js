@@ -152,7 +152,7 @@ export function render(root, ctx) {
     h("div.card",
       h("div.seg", { role: "group", "aria-label": "Theme" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, label]) =>
         h("button", { "aria-pressed": String((settings.theme || "auto") === v), onclick: () => saveSetting("theme", v) }, label))),
-      h("p.small.muted", { style: "margin:6px 0 0" }, "Auto follows your phone's light or dark mode.")),
+      h("p.small.muted", { style: "margin:6px 0 0" }, "Light is bright blue, Dark is deep blue. Auto follows your phone.")),
 
     h("h2", "Checklist"),
     h("div.card", rows, h("div.row", { style: "margin-top:10px" }, newName, h("button", { onclick: addItem }, "Add"))),

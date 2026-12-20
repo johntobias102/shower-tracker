@@ -22,7 +22,8 @@ function log(start, perDay) {
   });
   return days;
 }
-const run = (days, today, extra = {}) => computeAll({ items, days, settings, today, ...extra });
+// Month door events are tested on their own, so most tests run without them.
+const run = (days, today, extra = {}) => computeAll({ items, days, settings, today, events: [], ...extra });
 const showerDays = (n, t = "21:00") => Array.from({ length: n }, () => [["shower", t]]);
 
 export const tests = [];
@@ -260,4 +261,18 @@ test("Speed Logger: logged within 10 seconds of opening", () => {
 test("Level history records the day each level was reached", () => {
   const r = run(log(MON, showerDays(6)), addDays(MON, 5)); // 51,52,...: 300 crossed on day 6
   eq(r.levelHistory, [{ level: 2, name: "Slightly Damp", date: addDays(MON, 5) }], "history");
+});
+
+// ---- Monthly door calendars ----
+import { EVENTS, eventFor } from "./config.js";
+test("Every month has a door calendar; Jan 2027 is Fresh Start", () => {
+  eq(eventFor("2026-12-20").id, "doors-2026-12", "december");
+  eq(eventFor("2026-12-20").days.length, 31, "31 doors");
+  eq(eventFor("2027-01-05").id, "fresh-start-2027", "january");
+  eq(eventFor("2027-02-28").days.length, 28, "february");
+});
+test("Full House on the day the last door opens", () => {
+  const feb = EVENTS.find((e) => e.id === "doors-2027-02");
+  const r = run(log("2027-02-01", showerDays(28)), "2027-02-28", { events: [feb] });
+  eq(r.badgeDates.full_house, "2027-02-28", "date"); eq(r.badgeCounts.full_house, 1, "count");
 });

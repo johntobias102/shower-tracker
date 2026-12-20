@@ -107,12 +107,14 @@ export const BADGES = [
   { id: "punctual",       emoji: "⏰", tier: "epic",      name: "Punctual",        rule: "Shower in the same hour 7 nights in a row" },
   { id: "speed_logger",   emoji: "⚡", tier: "common",    name: "Speed Logger",    rule: "Log a shower within 10 seconds of opening the app" },
   { id: "live_here",      emoji: "🏠", tier: "rare",      name: "Should Just Live Here", rule: "Two showers within 3 hours" },
+  { id: "full_house",     emoji: "🚪", tier: "epic",      name: "Full House",      rule: "Open every door in a month" },
+  { id: "perfect_month",  emoji: "🌟", tier: "legendary", name: "Perfect Month",   rule: "Earn every star in a month" },
   { id: "fresh_start",    emoji: "🎆", tier: "epic",      name: "Fresh Start",     rule: "Open 25 doors in Fresh Start January" },
   { id: "perfect_jan",    emoji: "🌟", tier: "legendary", name: "Perfect January", rule: "Earn all 31 stars in Fresh Start January" },
 ];
 
 // Badges that can be earned again; the Badges screen shows "×N".
-export const REPEATABLE = ["double_dip", "live_here", "speed_logger", "full_send", "clean_xmas", "new_year"];
+export const REPEATABLE = ["full_house", "perfect_month", "double_dip", "live_here", "speed_logger", "full_send", "clean_xmas", "new_year"];
 
 // ---------- Shower rating tags (optional, after logging) ----------
 export const TAGS = [
@@ -172,16 +174,44 @@ function buildDays(start, count, twists, rewards) {
     return { date: key, twist, reward: rewards[i % rewards.length] };
   });
 }
-export const EVENTS = [
-  {
-    id: "fresh-start-2027",
-    name: "Fresh Start January",
-    emoji: "🎆",
-    start: "2027-01-01",
-    teaserDays: 14,     // show a "starts soon" card this many days before
-    doorsBadge: { id: "fresh_start", need: 25 },
-    starsBadge: { id: "perfect_jan" },
-    days: buildDays("2027-01-01", 31, JAN_TWISTS,
-      ["🎆", "❄️", "⛄", "🧣", "🧤", "☕", "🏔️", "🛷", "🌨️", "🔥", "🍲", "🧦", "🌙", "⭐", "🎿", "🦭", "🐧", "🍵", "🕯️", "🌲", "🧊", "🎇", "🫖", "🧸", "🌌", "🦌", "🥣", "🛁", "🪵", "🌅", "🏆"]),
-  },
-];
+// Twists for every other month (same rotation; day 1 is just "show up").
+const MONTH_TWISTS = [{ type: "any", text: "Open the month with any shower" }, ...JAN_TWISTS.slice(1)];
+
+// Door rewards for each month (cycled through the days).
+const MONTH_REWARDS = {
+  1:  ["🎆", "❄️", "⛄", "🧣", "🧤", "☕", "🏔️", "🛷", "🌨️", "🔥", "🍲", "🧦", "🌙", "⭐", "🎿", "🦭", "🐧", "🍵", "🕯️", "🌲", "🧊", "🎇", "🫖", "🧸", "🌌", "🦌", "🥣", "🛁", "🪵", "🌅", "🏆"],
+  2:  ["💌", "🌹", "🍫", "💝", "🧸", "🕯️", "🍓", "💐", "🎀", "🥂"],
+  3:  ["🍀", "🌱", "🌷", "🐣", "🌦️", "🪁", "🐝", "🌼", "🌈", "🦋"],
+  4:  ["🌧️", "☔", "🌸", "🐰", "🥚", "🌿", "🐸", "🌻", "🪴", "🐞"],
+  5:  ["🌺", "🍉", "🌞", "🐢", "🍦", "🚲", "🌴", "🦜", "🍋", "🪻"],
+  6:  ["🏖️", "🌊", "🩴", "🕶️", "🍹", "🐚", "⛱️", "🦀", "🏄", "🌅"],
+  7:  ["🎇", "🔥", "🌭", "🍔", "🏕️", "🛶", "🌌", "🍑", "🦩", "⛺"],
+  8:  ["☀️", "🍧", "🐬", "🌽", "🪸", "🎣", "🥭", "🐙", "🏝️", "🪼"],
+  9:  ["🍎", "📚", "🍂", "🦉", "🥧", "🌾", "🍁", "🦔", "🧥", "☕"],
+  10: ["🎃", "👻", "🦇", "🍬", "🕸️", "🌕", "🍁", "🕯️", "🧙", "🍭"],
+  11: ["🦃", "🥧", "🍂", "🧣", "🌰", "🍠", "🕯️", "🍁", "🫖", "🥾"],
+  12: ["🎄", "🎁", "⛄", "🔔", "🍪", "🦌", "❄️", "🧦", "🕯️", "⭐"],
+};
+const MONTH_EMOJI = ["🎆", "💌", "🍀", "🌧️", "🌺", "🏖️", "🎇", "☀️", "🍎", "🎃", "🦃", "🎄"];
+
+// Every month is a door calendar. January 2027 is the special Fresh Start event.
+function monthEvent(y, m) {
+  const start = `${y}-${String(m).padStart(2, "0")}-01`;
+  const count = new Date(y, m, 0).getDate();
+  if (y === 2027 && m === 1) {
+    return {
+      id: "fresh-start-2027", name: "Fresh Start January", emoji: "🎆", start,
+      doorsBadge: { id: "fresh_start", need: 25 }, starsBadge: { id: "perfect_jan" },
+      days: buildDays(start, count, JAN_TWISTS, MONTH_REWARDS[1]),
+    };
+  }
+  const name = new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long" });
+  return {
+    id: `doors-${start.slice(0, 7)}`, name: `${name} Doors`, emoji: MONTH_EMOJI[m - 1], start,
+    doorsBadge: { id: "full_house", need: count }, starsBadge: { id: "perfect_month" },
+    days: buildDays(start, count, MONTH_TWISTS, MONTH_REWARDS[m]),
+  };
+}
+export const EVENTS = [];
+for (let y = 2026; y <= 2030; y++) for (let m = 1; m <= 12; m++) EVENTS.push(monthEvent(y, m));
+export const eventFor = (date) => EVENTS.find((e) => date >= e.start && date <= e.days[e.days.length - 1].date);
