@@ -26,17 +26,26 @@ stays in IndexedDB on the phone.
 ## The calendar
 
 Every month is a calendar of days, generated in `config.js` (`monthEvent`,
-`EVENTS` for 2026–2030). Any logged routine unlocks that day's reward
+`EVENTS` for 2026–2030). Any logged shower unlocks that day's reward
 emoji; doing the day's twist earns a star worth `POINTS.eventStar`. Opening
 every day in a month earns Full House; every star earns Perfect Month.
 January 2027 is a special Fresh Start event with its own badges. Edit
-`MONTH_TWISTS`, `MONTH_REWARDS` and `MONTH_EMOJI` to change them.
+`MONTH_TWISTS` and `MONTH_EMOJI` to change them; the daily rewards come from `scenes.js`.
 
 ## Shower and the streak
 
 Shower is the built-in checklist item that keeps the streak (the day screen
 says so). Every other item adds points. Tapping Shower logs it and opens its
 details: mood, stars, water, length, tags, gear, note, time.
+
+## Build tab (scenes)
+
+`scenes.js` holds one picture per month: a background drawn with canvas paths
+and 31 spots, each with its emoji piece. Day N's calendar reward is spot N's
+piece, so the calendar and the picture match. `views/build.js` draws the
+month from the log: logged days place their piece, shields and light days a
+faded one, missed days leave a dashed gap, a twist star adds ✨, and logging
+every day adds the scene's topper. No images or libraries.
 
 ## Gear per item
 
@@ -111,6 +120,7 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.7.0 | Build tab: each month is a picture you assemble one piece per shower (tree, snowy town, chocolates, garden, rainbow, bouquet, beach, campsite, aquarium, bookshelf, pumpkins, feast). Gaps for missed days, topper for a full month, gallery, share image. Calendar rewards are the scene pieces. |
 | 1.6.0 | Gear per checklist item (used-for, true cost per use, spend by item); run-out forecast on To buy; one-tap Log on Home; Morning/Night groups; Sunday recap; one card for 3+ new badges; Log shows routine items; tags and long Stats cards fold; future rewards hidden (Settings → Look). |
 | 1.5.1 | Badges get a List view like Poop Map's achievements (✓ date, Earned ×N, rarity on the right), Recently earned, rarity colors; Stats badge card shows recent badges. |
 | 1.5.0 | Shower is a checklist row again (it keeps the streak); Stats routine breakdown and spending by category; Gear as an inventory (spares, running low, to-buy list); badges as a medallion collection. |

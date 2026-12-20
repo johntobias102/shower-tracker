@@ -2,6 +2,8 @@
 // Change a value, reload the app, and every score is recomputed from the log.
 
 // Rename the app by changing this one line.
+import { scenePieces } from "./scenes.js";
+
 export const APP_NAME = "Routine Tracker";
 
 // Bump when the IndexedDB layout changes, and add a step in db.js migrate().
@@ -220,21 +222,7 @@ function buildDays(start, count, twists, rewards) {
 // Twists for every other month (same rotation; day 1 is just "show up").
 const MONTH_TWISTS = [{ type: "any", text: "Open the month with a shower" }, ...JAN_TWISTS.slice(1)];
 
-// Door rewards for each month (cycled through the days).
-const MONTH_REWARDS = {
-  1:  ["🎆", "❄️", "⛄", "🧣", "🧤", "☕", "🏔️", "🛷", "🌨️", "🔥", "🍲", "🧦", "🌙", "🪐", "🎿", "🦭", "🐧", "🍵", "🕯️", "🌲", "🧊", "🎇", "🫖", "🧸", "🌌", "🦌", "🥣", "🛁", "🪵", "🌅", "🏆"],
-  2:  ["💌", "🌹", "🍫", "💝", "🧸", "🕯️", "🍓", "💐", "🎀", "🥂"],
-  3:  ["🍀", "🌱", "🌷", "🐣", "🌦️", "🪁", "🐝", "🌼", "🌈", "🦋"],
-  4:  ["🌧️", "☔", "🌸", "🐰", "🥚", "🌿", "🐸", "🌻", "🪴", "🐞"],
-  5:  ["🌺", "🍉", "🌞", "🐢", "🍦", "🚲", "🌴", "🦜", "🍋", "🪻"],
-  6:  ["🏖️", "🌊", "🩴", "🕶️", "🍹", "🐚", "⛱️", "🦀", "🏄", "🌅"],
-  7:  ["🎇", "🔥", "🌭", "🍔", "🏕️", "🛶", "🌌", "🍑", "🦩", "⛺"],
-  8:  ["☀️", "🍧", "🐬", "🌽", "🪸", "🎣", "🥭", "🐙", "🏝️", "🪼"],
-  9:  ["🍎", "📚", "🍂", "🦉", "🥧", "🌾", "🍁", "🦔", "🧥", "☕"],
-  10: ["🎃", "👻", "🦇", "🍬", "🕸️", "🌕", "🍁", "🕯️", "🧙", "🍭"],
-  11: ["🦃", "🥧", "🍂", "🧣", "🌰", "🍠", "🕯️", "🍁", "🫖", "🥾"],
-  12: ["🎄", "🎁", "⛄", "🔔", "🍪", "🦌", "❄️", "🧦", "🕯️", "🪐"],
-};
+// Daily rewards come from each month's scene (scenes.js): day N gets the piece for spot N.
 const MONTH_EMOJI = ["🎆", "💌", "🍀", "🌧️", "🌺", "🏖️", "🎇", "☀️", "🍎", "🎃", "🦃", "🎄"];
 
 // Every month is a door calendar. January 2027 is the special Fresh Start event.
@@ -245,14 +233,14 @@ function monthEvent(y, m) {
     return {
       id: "fresh-start-2027", name: "Fresh Start January", emoji: "🎆", start,
       doorsBadge: { id: "fresh_start", need: 25 }, starsBadge: { id: "perfect_jan" },
-      days: buildDays(start, count, JAN_TWISTS, MONTH_REWARDS[1]),
+      days: buildDays(start, count, JAN_TWISTS, scenePieces(1, count)),
     };
   }
   const name = new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long" });
   return {
     id: `doors-${start.slice(0, 7)}`, name: name, emoji: MONTH_EMOJI[m - 1], start,
     doorsBadge: { id: "full_house", need: count }, starsBadge: { id: "perfect_month" },
-    days: buildDays(start, count, MONTH_TWISTS, MONTH_REWARDS[m]),
+    days: buildDays(start, count, MONTH_TWISTS, scenePieces(m, count)),
   };
 }
 export const EVENTS = [];

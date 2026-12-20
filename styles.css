@@ -765,3 +765,12 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .door.future .face { opacity: .7; font-weight: 800; }
 
 div.event-card { display: flex; align-items: center; box-sizing: border-box; }
+
+/* ---------- Build tab ---------- */
+.scene-wrap { margin: 10px 0; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 30px rgba(8,20,60,.35); }
+canvas.scene { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.scene-info { gap: 10px; }
+.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gal-item { flex-direction: column; align-items: flex-start; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; gap: 4px; font-weight: 500; }
+.gal-item canvas { border-radius: 12px; }
+.tabbar button { font-size: 10px; }

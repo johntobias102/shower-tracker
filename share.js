@@ -64,7 +64,11 @@ function roundRect(x, l, t, w, h, r) {
 }
 
 export async function shareCard(card, filename) {
-  const canvas = drawCard(card);
+  return shareCanvas(drawCard(card), filename);
+}
+
+// Hand any canvas to the share sheet (or download it).
+export async function shareCanvas(canvas, filename) {
   const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
   const file = new File([blob], filename, { type: "image/png" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {

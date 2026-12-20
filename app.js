@@ -5,6 +5,7 @@ import { loadAll, put, setSetting } from "./db.js";
 import { computeAll, todayKey, gearItems } from "./scoring.js";
 import { h, queueCard } from "./ui.js";
 import * as today from "./views/today.js";
+import * as build from "./views/build.js";
 import * as stats from "./views/stats.js";
 import * as badges from "./views/badges.js";
 import * as skin from "./views/skin.js";
@@ -15,8 +16,8 @@ import * as log from "./views/log.js";
 import * as inbox from "./views/inbox.js";
 import * as feedback from "./views/feedback.js";
 
-const VIEWS = { today, log, stats, badges, skin, settings, gear, day, inbox, feedback };
-const TABS = ["today", "log", "stats", "gear", "badges", "feedback"]; // the rest open from these, with a Back button
+const VIEWS = { today, build, log, stats, badges, skin, settings, gear, day, inbox, feedback };
+const TABS = ["today", "build", "log", "stats", "gear", "badges", "feedback"]; // the rest open from these, with a Back button
 const view = document.getElementById("view");
 const tabbar = document.querySelector(".tabbar");
 

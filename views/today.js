@@ -9,6 +9,7 @@ import { addDays, parseKey, dateKey } from "../scoring.js";
 import { h, fmtDate, dragToClose } from "../ui.js";
 import { twistAction, rinseAllowed } from "./day.js";
 import { unreadCount } from "./inbox.js";
+import { sceneFor } from "../scenes.js";
 
 let monthOffset = 0;   // 0 = this month, -1 = last month, ...
 let doorOpen = null;   // date whose door sheet is showing
@@ -137,16 +138,13 @@ export function render(root, ctx) {
     h("span", h("i.lg-open"), "logged"), h("span", "🍃 light day"), h("span", h("i.lg-shield"), "shielded"),
     h("span", h("i.lg-closed"), "not logged yet"), h("span", "⭐ twist done"));
 
-  // ---- Month shelf: each opened door's reward ----
-  const shelf = ev && er.doors ? h("div.card.shelf-card",
-    h("div.row", h("b.grow", `${ev.emoji} ${ev.name.replace(" Doors", "")} shelf`), h("span.small.muted", `${er.doors} of ${total}`)),
-    h("div.shelf", ev.days.filter((d) => peek || d.date <= today).map((d) => {
-      const r = er.days[d.date] || {};
-      const rinsed = result.dayResults[d.date]?.status === "rinsed";
-      return h("span" + (r.door ? "" : ".x"), { title: fmtDate(d.date) }, r.door ? (rinsed ? "🍃" : d.reward) : d.reward);
-    }),
-    !peek && ev.days.some((d) => d.date > today)
-      ? h("span.small.muted", ` + ${ev.days.filter((d) => d.date > today).length} surprises to come`) : null)) : null;
+  // ---- This month's picture: a link to the Build tab ----
+  const scene = sceneFor(parseKey(first).getMonth() + 1);
+  const shelf = ev ? h("button.event-card.build-link", { onclick: () => go("build") },
+    h("span.ev-emoji", { "aria-hidden": "true" }, "🧩"),
+    h("span.grow", h("b", `${scene.name} · ${er.doors} of ${total} pieces`),
+      h("span.sub", "Every shower adds a piece. Tap to see the picture.")),
+    h("span", { "aria-hidden": "true" }, "›")) : null;
 
   const run = result.realRun % SHIELDS.earnEvery;
   const shieldLine = monthOffset !== 0 ? null
