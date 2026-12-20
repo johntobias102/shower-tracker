@@ -1,7 +1,7 @@
 {
-  "name": "Shower Tracker",
-  "short_name": "Shower Tracker",
-  "description": "Nightly shower and hygiene streaks.",
+  "name": "Routine Tracker",
+  "short_name": "Routine",
+  "description": "Daily routine streaks.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

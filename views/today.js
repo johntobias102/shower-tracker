@@ -1,6 +1,6 @@
 // views/today.js — home screen: this month's door calendar.
-// Every shower opens that day's door; doing the day's twist adds a star.
-// Tap a door for its sheet (reward, twist, log or quick rinse); the day itself
+// Logging the routine opens that day's door; doing the day's twist adds a star.
+// Tap a door for its sheet (reward, twist, log or light day); the day itself
 // is logged in views/day.js.
 
 import { SHIELDS, POINTS, RINSE_ID, eventFor } from "../config.js";
@@ -52,10 +52,10 @@ export function render(root, ctx) {
     const mins = Math.max(0, Math.ceil((midnight - now) / 60000));
     const shieldUsedYesterday = result.dayResults[addDays(today, -1)]?.status === "shielded";
     const cover = shieldUsedYesterday
-      ? "Your shield already covered yesterday. Miss tonight and the streak resets."
+      ? "Your shield already covered yesterday. Miss today and the streak resets."
       : result.shields > 0
         ? `A shield would cover a miss (${result.shields} held), but the streak won't grow.`
-        : "No shields left. Miss tonight and it resets to 0.";
+        : "No shields left. Miss today and it resets to 0.";
     riskCard = h("button.risk", { onclick: () => openDay(today) },
       h("b", `⏰ ${Math.floor(mins / 60)}h ${mins % 60}m left to save your ${result.currentStreak}-day streak`),
       h("div.small", cover));
@@ -66,11 +66,11 @@ export function render(root, ctx) {
   if (!settings.reminderDone && monthOffset === 0) {
     reminderCard = h("div.card.reminder",
       h("div.row", h("span.ev-emoji", { "aria-hidden": "true" }, "⏰"),
-        h("span.grow", h("b", "Set your nightly reminder"), h("span.small.muted.block", "2 minutes in Shortcuts. It's the thing that keeps the streak going."))),
+        h("span.grow", h("b", "Set your daily reminder"), h("span.small.muted.block", "2 minutes in Shortcuts. It's the thing that keeps the streak going."))),
       showSteps ? h("ol.steps.small",
         h("li", "Open Shortcuts, go to Automation, tap New Automation."),
         h("li", `Choose Time of Day, set ${fmt12(settings.reminderTime)}, repeat Daily, choose Run Immediately.`),
-        h("li", "Add the action Show Notification with text like “Shower time. Keep the streak alive.”"),
+        h("li", "Add the action Show Notification with text like “Routine time. Keep the streak alive.”"),
         h("li", `Optional: a second one at ${fmt12(settings.lastCallTime)}: “Last call. Your day ends at midnight.”`)) : null,
       h("div.row", { style: "margin-top:8px" },
         showSteps ? null : h("button.grow", { onclick: () => { showSteps = true; redraw(); } }, "Show me how"),
@@ -114,9 +114,9 @@ export function render(root, ctx) {
     const future = d.date > today;
     const beforeStart = !firstDay || d.date < firstDay;
     let cls = "door", face = "", label = `${monthTitle.split(" ")[0]} ${i + 1}`;
-    if (r.door && st === "rinsed") { cls += ".rinsed"; face = "💧"; label += ", quick rinse"; }
+    if (r.door && st === "rinsed") { cls += ".rinsed"; face = "🍃"; label += ", light day"; }
     else if (r.door) { cls += ".open"; face = d.reward; label += ", opened"; }
-    else if (isToday) { cls += ".tonight"; face = "🚿"; label += ", tonight"; }
+    else if (isToday) { cls += ".tonight"; face = "✨"; label += ", today"; }
     else if (future) { cls += ".future"; }
     else if (st === "shielded") { cls += ".shielded"; face = "🛡️"; label += ", shielded"; }
     else if (editable.includes(d.date)) { cls += ".closed"; face = "🚪"; label += ", not logged"; }
@@ -144,7 +144,7 @@ export function render(root, ctx) {
   const allHidden = ev && cells.every((c) => c.blank || c.hidden);
   const legend = h("div.legend.cal-legend",
     dropped && firstDay && firstDay.slice(0, 7) === first.slice(0, 7) ? h("span.block", `Earlier days hidden: you started ${fmtDate(firstDay, { month: "short", day: "numeric" })}.`) : null,
-    h("span", h("i.lg-open"), "opened"), h("span", "💧 quick rinse"), h("span", h("i.lg-shield"), "shielded"),
+    h("span", h("i.lg-open"), "opened"), h("span", "🍃 light day"), h("span", h("i.lg-shield"), "shielded"),
     h("span", h("i.lg-closed"), "not logged yet"), h("span", "⭐ twist done"));
 
   // ---- Month shelf: each opened door's reward ----
@@ -153,7 +153,7 @@ export function render(root, ctx) {
     h("div.shelf", ev.days.map((d) => {
       const r = er.days[d.date] || {};
       const rinsed = result.dayResults[d.date]?.status === "rinsed";
-      return h("span" + (r.door ? "" : ".x"), { title: fmtDate(d.date) }, r.door ? (rinsed ? "💧" : d.reward) : d.reward);
+      return h("span" + (r.door ? "" : ".x"), { title: fmtDate(d.date) }, r.door ? (rinsed ? "🍃" : d.reward) : d.reward);
     }))) : null;
 
   const run = result.realRun % SHIELDS.earnEvery;
@@ -161,7 +161,7 @@ export function render(root, ctx) {
     : result.shields >= settings.maxShields
       ? h("p.center.small.muted", `🛡️ Shields full (${result.shields}/${settings.maxShields})`)
       : h("div.shield-progress",
-          h("div.small.muted", `🛡️ ${run} of ${SHIELDS.earnEvery} shower days to your next shield`),
+          h("div.small.muted", `🛡️ ${run} of ${SHIELDS.earnEvery} routine days to your next shield`),
           h("div.dots", Array.from({ length: SHIELDS.earnEvery }, (_, i) => h("span" + (i < run ? ".on" : "")))));
 
   // ---- Tonight's door ----
@@ -170,9 +170,9 @@ export function render(root, ctx) {
   if (todayDay) {
     const r = er.days[today] || {};
     tonight = h("button.event-card.tonight-card", { onclick: () => openDay(today) },
-      h("span.ev-emoji", { "aria-hidden": "true" }, r.door ? todayDay.reward : "🚿"),
+      h("span.ev-emoji", { "aria-hidden": "true" }, r.door ? todayDay.reward : "✨"),
       h("span.grow",
-        h("b", r.door ? "Tonight's door is open" : "Log tonight's shower"),
+        h("b", r.door ? "Today's door is open" : "Log today's routine"),
         h("span.sub", `Twist: ${todayDay.twist.text} ${r.star ? "· ⭐ done" : `· +${POINTS.eventStar} and a ⭐`}`)),
       h("span", { "aria-hidden": "true" }, "›"));
   }
@@ -195,7 +195,7 @@ export function render(root, ctx) {
     reviewCard = h("button.event-card", {
       onclick: () => { state.statsJump = { range: "year", offset: inJan ? -1 : 0 }; go("stats"); },
     }, h("span.ev-emoji", { "aria-hidden": "true" }, "🗓️"),
-      h("span.grow", h("b", `Your ${year} in review`), h("span.sub", "Showers, best streak, usual time, favorite gear. Tap to see and share.")));
+      h("span.grow", h("b", `Your ${year} in review`), h("span.sub", "Routines, best streak, usual time, favorite gear. Tap to see and share.")));
   }
 
   // ---- Door sheet: what's behind a door, its twist, and what you can do ----
@@ -216,25 +216,25 @@ export function render(root, ctx) {
       state.justOpened = k; doorOpen = null; await refresh();
     };
     const behind = r.door
-      ? (st === "rinsed" ? `Opened with a quick rinse. ${dd.reward} is on your shelf.` : `Opened. ${dd.reward} is on your shelf.`)
-      : canEdit ? `Behind this door: ${dd.reward}. It opens when you log ${k === today ? "tonight's" : "this day's"} shower.`
+      ? (st === "rinsed" ? `Opened with a light day. ${dd.reward} is on your shelf.` : `Opened. ${dd.reward} is on your shelf.`)
+      : canEdit ? `Behind this door: ${dd.reward}. It opens when you log ${k === today ? "today's" : "this day's"} routine.`
       : st === "shielded" ? "A shield covered this day, so the door stayed shut." : "This door stayed shut.";
     doorSheet = h("div.sheet-layer", { onclick: (e) => { if (e.target.classList.contains("sheet-layer")) close(); } },
       h("div.sheet", { role: "dialog", "aria-label": `Door ${n}` },
         h("div.grab"),
         h("div.row", h("h2.grow", { style: "margin:0" }, `Door ${n} · ${fmtDate(k, { weekday: "long" })}`),
-          h("span.small.muted", k === today ? "tonight" : fmtDate(k, { month: "short", day: "numeric" }))),
+          h("span.small.muted", k === today ? "today" : fmtDate(k, { month: "short", day: "numeric" }))),
         h("div.row", { style: "margin:10px 0" }, h("span", { style: "font-size:40px" }, r.door || canEdit ? dd.reward : "🚪"), h("span.grow.small", behind)),
         h("div.twist" + (r.star ? ".done" : ""),
           h("span.grow", h("b", `Twist: ${dd.twist.text}`),
-            h("span.sub", r.star ? `Done · +${POINTS.eventStar} and a ⭐` : canEdit ? `+${POINTS.eventStar} and a ⭐. Needs a real shower.` : "Not done")),
+            h("span.sub", r.star ? `Done · +${POINTS.eventStar} and a ⭐` : canEdit ? `+${POINTS.eventStar} and a ⭐. Needs the full routine logged.` : "Not done")),
           act ? h("button.secondary.twist-do", { onclick: () => { doorOpen = null; if (act.label.startsWith("✍️") && !showered) openDay(k); else act.run(); } }, act.label) : null),
         canEdit
-          ? h("button", { style: "width:100%;min-height:52px;margin-top:6px", onclick: () => openDay(k) }, showered ? "Open this day" : k === today ? "🚿 Log tonight's shower" : "🚿 Log this day's shower")
+          ? h("button", { style: "width:100%;min-height:52px;margin-top:6px", onclick: () => openDay(k) }, showered ? "Open this day" : k === today ? "✨ Log today's routine" : "✨ Log this day's routine")
           : h("button.secondary", { style: "width:100%;margin-top:6px", onclick: () => openDay(k) }, "See this day"),
-        rinseOk ? h("button.secondary", { style: "width:100%;margin-top:8px", onclick: logRinse }, "💧 Quick rinse instead · 1 left this week") : null,
+        rinseOk ? h("button.secondary", { style: "width:100%;margin-top:8px", onclick: logRinse }, "🍃 Light day instead · 1 left this week") : null,
         canEdit && !showered && st !== "rinsed" ? h("p.small.muted.center", { style: "margin:8px 0 0" },
-          rinseOk ? "A quick rinse opens the door and holds your streak, but earns no points and doesn't grow it." : "Quick rinse already used this week.") : null));
+          rinseOk ? "A light day opens the door and holds your streak, but earns no points and doesn't grow it." : "Light day already used this week.") : null));
   }
 
   root.append(...[
@@ -244,7 +244,7 @@ export function render(root, ctx) {
     tonight,
     reminderCard,
     strip,
-    allHidden ? h("p.small.muted.center", firstDay ? "You hadn't started yet this month." : "Log your first shower to start filling doors.") : null,
+    allHidden ? h("p.small.muted.center", firstDay ? "You hadn't started yet this month." : "Log your first routine to start filling doors.") : null,
     allHidden ? null : grid,
     allHidden ? null : legend,
     shelf,

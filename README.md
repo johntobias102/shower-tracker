@@ -1,6 +1,6 @@
-# Shower Tracker
+# Routine Tracker
 
-A personal iPhone web app that turns the nightly shower into a game: streaks,
+A personal iPhone web app that turns a daily routine into a game: streaks,
 shields, points, levels and badges. Plain HTML, CSS and JavaScript. No
 frameworks, no packages, no build step. The only request to another site is the optional barcode lookup
 (Open Beauty Facts, barcode number only, can be turned off in Settings). All data
@@ -19,22 +19,22 @@ stays in IndexedDB on the phone.
 | `app.js` | Startup, tabs, recompute on every change, midnight rollover, update bar. |
 | `ui.js` | DOM helper and the one-at-a-time celebration card. |
 | `views/*.js` | One module per screen. `today.js` is the home calendar; tapping a date opens `day.js`, where you log that day. Plus Stats, Gear, Badges, Skin, Settings. |
-| `sw.js` | Offline cache. **Bump `CACHE` on every deploy** so phones get the update bar. |
+| `sw.js` | Offline cache. **Set `VERSION` on every deploy** so phones get the update bar. |
 | `tests.html` / `tests.js` | Scoring tests in the browser. `node tests-node.mjs` runs the same tests in a terminal. |
 | `tools/make_icons.py` | Regenerates the PNG icons (Python standard library only). |
 
 ## The calendar
 
 Every month is a calendar of doors, generated in `config.js` (`monthEvent`,
-`EVENTS` for 2026–2030). Any shower opens that day's door and shows its reward
+`EVENTS` for 2026–2030). Any logged routine opens that day's door and shows its reward
 emoji; doing the day's twist earns a star worth `POINTS.eventStar`. Opening
 every door in a month earns Full House; every star earns Perfect Month.
 January 2027 is a special Fresh Start event with its own badges. Edit
 `MONTH_TWISTS`, `MONTH_REWARDS` and `MONTH_EMOJI` to change them.
 
-## Quick rinse
+## Light day
 
-On a night you can't shower, a quick rinse opens the day's door and holds the
+On a day you can't do the full routine, a light day opens the day's door and holds the
 streak without growing it. It earns no points and never earns the twist star.
 One counts per `RINSE_EVERY` days (7); a second one in that window is treated
 like a missed day (a shield covers it if you have one).
@@ -47,7 +47,7 @@ Claude chat. Claude sets each item's status in `feedback-status.json` at the
 repo root:
 
 ```json
-{ "items": { "F1": { "status": "r4r", "note": "Done in v13.", "at": "2026-12-20T22:00:00Z" } } }
+{ "items": { "F1": { "status": "r4r", "note": "Done in 1.4.1.", "at": "2026-12-20T22:00:00Z" } } }
 ```
 
 Statuses: `not_started`, `in_progress`, `r4r` (ready for review), `completed`.
@@ -64,7 +64,7 @@ the phone.
 
 ## Renaming
 
-Change `APP_NAME` in `config.js`. iOS reads the home screen label before any
+Change `APP_NAME` in `config.js`. The database name is pinned in `db.js` so a rename keeps your data. iOS reads the home screen label before any
 JavaScript runs, so also update `name`/`short_name` in `manifest.webmanifest`
 and the `<title>` in `index.html`, then reinstall the icon.
 
@@ -81,5 +81,24 @@ personal data; your log never leaves the phone.
 
 ## Deploying a change
 
-Edit, bump `CACHE` in `sw.js`, commit, push. The next time the app opens it
+Edit, set `VERSION` in `sw.js` (see Versions), commit, push. The next time the app opens it
 shows "Update ready, tap to reload".
+
+## Versions
+
+`VERSION` in `sw.js` is MAJOR.MINOR.PATCH, shown in Settings.
+
+- **Patch** (1.4.0 → 1.4.1): fixes, wording, styling. Nothing new to learn.
+- **Minor** (1.4 → 1.5): a batch of new features or a new screen.
+- **Major** (1.x → 2.0): a rebuild, or a data change an older version can't read.
+
+Several pushes in one sitting count as one version.
+
+| Version | What changed |
+|---|---|
+| 1.4.1 | Shower → routine wording; "tonight" → today. |
+| 1.4.0 | Reminder card, log sheet, inbox, light days, Log tab, profile stats, Feedback tab. |
+| 1.3.0 | Calendar home, blue theme, gear picker, morning and night mouthwash. |
+| 1.2.0 | Gear tab, Week/Month/Year stats, share cards, Light/Dark/Auto. |
+| 1.1.0 | Gear with barcode scanner and spending, ratings and tags, Fresh Start event. |
+| 1.0.0 | First release. |

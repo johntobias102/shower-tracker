@@ -5,6 +5,7 @@
 // this tab. Statuses: not_started → in_progress → r4r (ready for review) → completed.
 
 import { put, del } from "../db.js";
+import { APP_NAME } from "../config.js";
 import { h, fmtDate } from "../ui.js";
 
 const STATUS = {
@@ -47,7 +48,7 @@ function exportText(items) {
     const st = STATUS[f.status].label;
     return `${f.id} [${st}] (${fmtDate(f.createdAt.slice(0, 10))})\n${f.text}`;
   });
-  return `Shower Tracker feedback (${items.length} item${items.length === 1 ? "" : "s"}):\n\n${lines.join("\n\n")}`;
+  return `${APP_NAME} feedback (${items.length} item${items.length === 1 ? "" : "s"}):\n\n${lines.join("\n\n")}`;
 }
 
 export function render(root, ctx) {

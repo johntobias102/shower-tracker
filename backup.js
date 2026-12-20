@@ -72,7 +72,7 @@ export function validateBackup(obj) {
   const days = obj.stores.days;
   if (!days.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date) && Array.isArray(d.entries)))
     return { ok: false, error: "Some days in the backup are malformed." };
-  if (!obj.stores.items.some((i) => i.builtIn)) return { ok: false, error: "The backup has no Shower item." };
+  if (!obj.stores.items.some((i) => i.builtIn)) return { ok: false, error: "The backup has no Routine item." };
   const dates = days.map((d) => d.date).sort();
   return {
     ok: true,

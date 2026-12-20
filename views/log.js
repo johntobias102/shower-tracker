@@ -1,4 +1,4 @@
-// views/log.js — everything you've logged, newest first: showers, quick rinses,
+// views/log.js — everything you've logged, newest first: routines, light days,
 // skin check-ins and gear purchases. Tap a row to see or edit it.
 
 import { SHOWER_ID, RINSE_ID, TAGS, MOODS, TEMPS, GEAR_CATEGORIES, eventFor } from "../config.js";
@@ -32,8 +32,8 @@ function rows(state, go) {
       const gearLine = (s.gear || []).map((id) => gearById[id]).filter(Boolean).map((g) => ce(g.category)).join("");
       const doorLine = i === 0 && er?.door ? `${door.reward} Door ${ev.days.indexOf(door) + 1}${er.star ? " · ⭐" : ""}` : null;
       out.push({
-        date: k, sort: t.toISOString(), kind: "shower", emoji: mood ? mood.emoji : "🚿",
-        title: `${fmtDate(k, { weekday: "short" })} · ${fmtTime(t)}${i ? " · 2nd shower" : ""}`,
+        date: k, sort: t.toISOString(), kind: "shower", emoji: mood ? mood.emoji : "✨",
+        title: `${fmtDate(k, { weekday: "short" })} · ${fmtTime(t)}${i ? " · 2nd time" : ""}`,
         stars: s.rating || 0,
         lines: [facts.join(" · "), [gearLine, doorLine].filter(Boolean).join(" · "), s.note ? `“${s.note}”` : null].filter(Boolean),
         search: [facts.join(" "), (s.gear || []).map((id) => gearById[id]?.name).join(" "), s.note || "", mood?.label || ""].join(" "),
@@ -42,8 +42,8 @@ function rows(state, go) {
     });
     if (!showers.length && entries.some((e) => e.itemId === RINSE_ID)) {
       const counted = result.dayResults[k]?.status === "rinsed";
-      out.push({ date: k, sort: k + "T20", kind: "shower", emoji: "💧", title: `${fmtDate(k, { weekday: "short" })} · Quick rinse`,
-        lines: [counted ? "Door open, streak held" : "Didn't count (one per week)"], search: "quick rinse", open: openDay(k) });
+      out.push({ date: k, sort: k + "T20", kind: "shower", emoji: "🍃", title: `${fmtDate(k, { weekday: "short" })} · Light day`,
+        lines: [counted ? "Door open, streak held" : "Didn't count (one per week)"], search: "light day", open: openDay(k) });
     }
   }
   for (const c of skinChecks) {
@@ -95,10 +95,10 @@ export function render(root, ctx) {
 
   root.append(
     h("div.row", h("h1.grow", "Log"), h("button.secondary", { onclick: () => go("skin") }, "🪞 Skin check-in")),
-    h("div.chips", [["all", "All"], ["shower", "🚿 Showers"], ["skin", "🪞 Skin"], ["gear", "🧴 Gear"]].map(([id, label]) =>
+    h("div.chips", [["all", "All"], ["shower", "✨ Routines"], ["skin", "🪞 Skin"], ["gear", "🧴 Gear"]].map(([id, label]) =>
       h("button.chip", { "aria-pressed": String(filter === id), onclick: () => { filter = id; redraw(); } }, label))),
     h("div", { style: "margin:10px 0" }, search),
     items.length ? h("ul.history.card.log", items)
-      : h("p.muted", q ? "Nothing matches." : "Nothing logged yet. Tap a door on Home to log a shower."),
+      : h("p.muted", q ? "Nothing matches." : "Nothing logged yet. Tap a door on Home to log a routine."),
   );
 }

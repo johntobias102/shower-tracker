@@ -1,5 +1,5 @@
 // views/inbox.js — your own events, newest first: badges, level-ups, shields,
-// quick rinses, gear running low, event countdowns and the year in review.
+// light days, gear running low, event countdowns and the year in review.
 // Nothing is stored except when you last looked (settings.inboxReadAt).
 
 import { BADGES, eventFor } from "../config.js";
@@ -19,8 +19,8 @@ export function inboxItems(state) {
     if (d) out.push({ date: d, kind: "badges", emoji: b.emoji, title: `Badge: ${b.name}`, text: b.rule, go: "badges" });
   }
   for (const l of result.levelHistory) out.push({ date: l.date, kind: "badges", emoji: "⬆️", title: `Level ${l.level}: ${l.name}`, text: "Lifetime points never go down.", go: "badges" });
-  for (const d of result.shieldDates || []) out.push({ date: d, kind: "streak", emoji: "🛡️", title: "Shield earned", text: "7 shower days in a row. It covers one missed night." });
-  for (const d of result.rinseDates || []) out.push({ date: d, kind: "streak", emoji: "💧", title: "Quick rinse held your streak", text: "One counts every 7 days." });
+  for (const d of result.shieldDates || []) out.push({ date: d, kind: "streak", emoji: "🛡️", title: "Shield earned", text: "7 routine days in a row. It covers one missed day." });
+  for (const d of result.rinseDates || []) out.push({ date: d, kind: "streak", emoji: "🍃", title: "A light day held your streak", text: "One counts every 7 days." });
 
   // Gear that usually runs out about now (from the gap between your purchases).
   const sp = spending(gear, result.gearUse, result.totalShowers, today);
@@ -48,7 +48,7 @@ export function inboxItems(state) {
   if (md >= "12-26" || md <= "01-07") {
     const year = Number(today.slice(0, 4)) - (md <= "01-07" ? 1 : 0);
     out.push({ date: `${year}-12-26` > today ? today : `${year}-12-26`, kind: "all", emoji: "🗓️", title: `Your ${year} in review is ready`,
-      text: "Showers, best streak, favorite gear. Tap to see and share.",
+      text: "Routines, best streak, favorite gear. Tap to see and share.",
       run: (st, go) => { st.statsJump = { range: "year", offset: md <= "01-07" ? -1 : 0 }; go("stats"); } });
   }
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));

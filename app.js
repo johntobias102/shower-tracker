@@ -187,6 +187,13 @@ async function start() {
     await setSetting("firstRunAt", new Date().toISOString());
   }
   if (isStandalone() && !s.installSeen) await setSetting("installSeen", true);
+  // One time: the app moved from showers to routines. Rename the built-in item
+  // if it still has its old default name (a name you chose is kept).
+  if (!s.routineRenamed) {
+    const main = (await loadAll()).items.find((i) => i.id === "shower");
+    if (main && main.name === "Shower") await put("items", { ...main, name: "Routine" });
+    await setSetting("routineRenamed", true);
+  }
   // One time: the editable window's default went from 2 past days to 3.
   if (!s.editWindowBumped) {
     if (s.editWindowDays === 2) await setSetting("editWindowDays", 3);

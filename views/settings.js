@@ -114,7 +114,7 @@ export function render(root, ctx) {
     importCard = h("div.card.stack",
       h("b", "Backup found"),
       h("div.small", `Exported ${s.exportedAt ? new Date(s.exportedAt).toLocaleString() : "unknown"}`),
-      h("div.small.muted", `${s.days} days (${s.firstDay ? fmtDate(s.firstDay) + " – " + fmtDate(s.lastDay) : "none"}), ${s.showers} showers, ${s.items} checklist items, ${s.skinChecks} skin check-ins (${s.photos} photos), ${s.gear} gear, ${s.badges} badges.`),
+      h("div.small.muted", `${s.days} days (${s.firstDay ? fmtDate(s.firstDay) + " – " + fmtDate(s.lastDay) : "none"}), ${s.showers} routines, ${s.items} checklist items, ${s.skinChecks} skin check-ins (${s.photos} photos), ${s.gear} gear, ${s.badges} badges.`),
       h("div.row",
         h("button.danger.grow", { onclick: () => doImport("replace") }, "Replace all"),
         h("button.grow", { onclick: () => doImport("merge") }, "Merge")),
@@ -138,7 +138,7 @@ export function render(root, ctx) {
   }
 
   async function doReset() {
-    if (!confirm("Delete every shower, check-in, photo and badge on this phone?")) return;
+    if (!confirm("Delete every routine, check-in, photo and badge on this phone?")) return;
     if (!confirm("Really reset? This can't be undone without a backup.")) return;
     await resetAll();
     await setSetting("installSeen", true);
@@ -177,7 +177,7 @@ export function render(root, ctx) {
       numField("Max shields", "maxShields", 1, 10),
       h("p.small.muted", "Every change recomputes all points, streaks, shields and badges from your log.")),
 
-    h("h2", "Nightly reminder"),
+    h("h2", "Daily reminder"),
     h("div.card",
       timeField("Reminder time", "reminderTime"),
       timeField("Last call", "lastCallTime"),
@@ -185,9 +185,9 @@ export function render(root, ctx) {
       h("ol.steps",
         h("li", "Open Shortcuts, go to Automation, tap New Automation."),
         h("li", `Choose Time of Day, set ${fmt12(settings.reminderTime)}, repeat Daily, choose Run Immediately.`),
-        h("li", "Add the action Show Notification with text like “Shower time. Keep the streak alive.”"),
+        h("li", "Add the action Show Notification with text like “Routine time. Keep the streak alive.”"),
         h("li", `Optional: a second automation at ${fmt12(settings.lastCallTime)}: “Last call. Your day ends at midnight.”`)),
-      h("p.small.muted", "Shortcuts can't see this app's data, so the reminder fires every night, showered or not. Don't add an Open URL step: links open in Safari, which has separate storage from the home screen app.")),
+      h("p.small.muted", "Shortcuts can't see this app's data, so the reminder fires every day, done or not. Don't add an Open URL step: links open in Safari, which has separate storage from the home screen app.")),
 
     h("h2", "Backup"),
     h("div.card.stack",
@@ -215,7 +215,7 @@ export function render(root, ctx) {
     h("p.small.muted.center", `${APP_NAME} · data stays on this phone · `, h("a", { href: "tests.html" }, "scoring tests")),
   ].filter(Boolean));
 
-  // Show the active offline cache name, e.g. "v4".
+  // Show the active version from the offline cache name, e.g. "1.4.1".
   if (window.caches) caches.keys().then((keys) => {
     const v = keys.filter((k) => k.startsWith("shower-tracker-")).sort().pop();
     const el = document.getElementById("app-version");

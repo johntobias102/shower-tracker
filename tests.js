@@ -123,12 +123,12 @@ test("No shield: a missed day resets to 0", () => {
 
 // ---- Levels and badges ----
 test("Levels: thresholds and numbered titles past 10", () => {
-  eq(levelFor(0).name, "Swamp Creature", "0");
+  eq(levelFor(0).name, "Just Starting", "0");
   eq(levelFor(299).level, 1, "299");
-  eq(levelFor(300).name, "Slightly Damp", "300");
+  eq(levelFor(300).name, "Showing Up", "300");
   eq(levelFor(15000).level, 10, "15000");
   eq(levelFor(19000).level, 11, "19000");
-  eq(levelFor(19000).name, "Legendary Clean 2", "19000 name");
+  eq(levelFor(19000).name, "Legendary 2", "19000 name");
 });
 test("Badges from the worked example", () => {
   const b = run(worked, addDays(MON, 4)).badgeDates;
@@ -261,7 +261,7 @@ test("Speed Logger: logged within 10 seconds of opening", () => {
 });
 test("Level history records the day each level was reached", () => {
   const r = run(log(MON, showerDays(6)), addDays(MON, 5)); // 51,52,...: 300 crossed on day 6
-  eq(r.levelHistory, [{ level: 2, name: "Slightly Damp", date: addDays(MON, 5) }], "history");
+  eq(r.levelHistory, [{ level: 2, name: "Showing Up", date: addDays(MON, 5) }], "history");
 });
 
 // ---- Monthly door calendars ----

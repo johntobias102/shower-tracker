@@ -62,7 +62,7 @@ export function render(root, ctx) {
     nextUp.length ? h("h2", "Next up") : null,
     nextUp.length ? h("ul.history.card", nextUp.map(nextRow)) : null,
     h("h2", `Earned (${earned.length})`),
-    earned.length ? h("div.badge-grid", earned.map((b) => tile(b, true))) : h("p.muted", "Log a shower to earn your first badge."),
+    earned.length ? h("div.badge-grid", earned.map((b) => tile(b, true))) : h("p.muted", "Log a routine to earn your first badge."),
     h("h2", `Locked (${locked.length})`),
     h("div.card",
       h("div.lock-row", locked.map(lockedIcon)),

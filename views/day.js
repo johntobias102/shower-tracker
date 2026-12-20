@@ -1,5 +1,5 @@
 // views/day.js — one day, opened by tapping its door on the calendar.
-// Tap Shower, tap extras, optionally rate and tag. Locked days show a read-only summary.
+// Tap the main button, tap extras, optionally rate and tag. Locked days show a read-only summary.
 
 import { SHOWER_ID, RINSE_ID, RINSE_EVERY, POINTS, TAGS, TAG_GROUPS, MOODS, TEMPS, GEAR_CATEGORIES, GEAR_SUGGESTIONS, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
@@ -94,7 +94,7 @@ export function render(root, { state, refresh, go, back }) {
   const evRes = (ev && result.events[ev.id]?.days[date]) || {};
   const header = h("div",
     h("button.ghost.back", { onclick: back }, "‹ Calendar"),
-    h("h1", { style: "margin-bottom:4px" }, isToday ? "Tonight" : fmtDate(date, { weekday: "long", month: "long", day: "numeric" })),
+    h("h1", { style: "margin-bottom:4px" }, isToday ? "Today" : fmtDate(date, { weekday: "long", month: "long", day: "numeric" })),
     isToday ? h("p.small.muted", { style: "margin:0 0 8px" }, fmtDate(date, { weekday: "long", month: "long", day: "numeric" })) : null);
   const twistCard = evDay ? h("div.twist" + (evRes.star ? ".done" : ""),
     h("span.ev-emoji", { "aria-hidden": "true" }, evRes.door ? evDay.reward : "🚪"),
@@ -106,7 +106,7 @@ export function render(root, { state, refresh, go, back }) {
     twistCard.append(h("button.secondary.twist-do", { onclick: () => {
       if (act.label.startsWith("✍️") && !showers.length) return; // log the shower first
       act.run();
-    } }, showers.length || !act.label.startsWith("✍️") ? act.label : "Log the shower first"));
+    } }, showers.length || !act.label.startsWith("✍️") ? act.label : "Log the routine first"));
   }
 
   if (!editable.includes(date)) {
@@ -117,7 +117,7 @@ export function render(root, { state, refresh, go, back }) {
     root.append(...[header, twistCard,
       h("div.card",
         h("p.small.muted", { style: "margin-top:0" }, date > state.today ? "This door hasn't opened yet." : `Past the edit window (${settings.editWindowDays} days), so this day is locked. You can change the window in Settings → Rules.`),
-        res0 ? h("p", `${res0.points} points${res0.status === "shielded" ? " · 🛡️ shield used" : res0.status === "rinsed" ? " · 💧 quick rinse" : res0.status === "missed" ? " · missed" : ""}`) : null,
+        res0 ? h("p", `${res0.points} points${res0.status === "shielded" ? " · 🛡️ shield used" : res0.status === "rinsed" ? " · 🍃 light day" : res0.status === "missed" ? " · missed" : ""}`) : null,
         done.length ? h("ul.summary", done.map((i) => h("li", `✓ ${i.name}${i.id === SHOWER_ID && first ? ` at ${fmtTimeShort(showerTime(first))}` : ""}`))) : h("p.muted", "Nothing logged."),
         first && first.rating ? h("p", "★".repeat(first.rating) + "☆".repeat(5 - first.rating)) : null,
         first && (first.tags || []).length ? h("div.chips", first.tags.map((t) => h("span.chip", [...TAGS, ...(settings.customTags || [])].find((x) => x.id === t)?.label || t))) : null),
@@ -137,14 +137,14 @@ export function render(root, { state, refresh, go, back }) {
       <circle class="ring-fill" cx="110" cy="110" r="${R}" fill="none" stroke-width="10" stroke-linecap="round"
         stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}"/></svg>`;
 
-  const showerName = items.find((i) => i.id === SHOWER_ID)?.name || "Shower";
+  const showerName = items.find((i) => i.id === SHOWER_ID)?.name || "Routine";
   const btn = h("button.shower-btn" + (showers.length ? ".done" : ""), {
     onclick: toggleShower,
     "aria-pressed": String(showers.length > 0),
     "aria-label": showers.length ? `${showerName} logged. Tap to undo.` : `Log ${showerName}`,
   },
-    h("span.big", { "aria-hidden": "true" }, showers.length ? "✓" : "🚿"),
-    h("span", showers.length ? (showers.length > 1 ? "2 showers" : "Showered") : showerName));
+    h("span.big", { "aria-hidden": "true" }, showers.length ? "✓" : "✨"),
+    h("span", showers.length ? (showers.length > 1 ? "Done twice" : "Done") : showerName));
   const wrap = h("div.ring-wrap", ring.firstElementChild, btn);
 
   // ---- Shower time and second shower ----
@@ -154,8 +154,8 @@ export function render(root, { state, refresh, go, back }) {
     const val = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
     timeRow = h("div.shower-time.small.muted",
       h("label", { class: "row" }, "It was earlier",
-        h("input", { type: "time", value: val, onchange: (e) => setShowerTime(e.target.value), "aria-label": "Actual shower time" })),
-      showers.length < 2 ? h("button.ghost", { onclick: addSecondShower }, "+ Another shower") : null);
+        h("input", { type: "time", value: val, onchange: (e) => setShowerTime(e.target.value), "aria-label": "Actual time" })),
+      showers.length < 2 ? h("button.ghost", { onclick: addSecondShower }, "+ Again today") : null);
   }
 
   // ---- Quick rinse: a weekly pass for nights you can't shower ----
@@ -164,11 +164,11 @@ export function render(root, { state, refresh, go, back }) {
   let rinseRow = null;
   if (!showers.length) {
     rinseRow = rinseEntry
-      ? h("div.rinse-row.small", h("span.grow", dayRes.status === "rinsed" ? "💧 Quick rinse logged. Door open, streak held." : "💧 Quick rinse logged, but one already counted this week."),
+      ? h("div.rinse-row.small", h("span.grow", dayRes.status === "rinsed" ? "🍃 Light day logged. Door open, streak held." : "🍃 Light day logged, but one already counted this week."),
           h("button.ghost", { onclick: () => save(entries.filter((e) => e !== rinseEntry)) }, "Undo"))
       : h("div.rinse-row.small",
-          h("span.grow.muted", rinseOk ? "Can't shower tonight? A quick rinse keeps the door and holds your streak (no points)." : "Quick rinse used this week."),
-          rinseOk ? h("button.ghost", { onclick: () => save([...entries, { itemId: RINSE_ID, loggedAt: new Date().toISOString() }]) }, "💧 Quick rinse") : null);
+          h("span.grow.muted", rinseOk ? "Can't do the full routine today? A light day keeps the door and holds your streak (no points)." : "Light day used this week."),
+          rinseOk ? h("button.ghost", { onclick: () => save([...entries, { itemId: RINSE_ID, loggedAt: new Date().toISOString() }]) }, "🍃 Light day") : null);
   }
 
   // ---- Today's numbers ----
@@ -275,7 +275,7 @@ export function render(root, { state, refresh, go, back }) {
   const have = new Set(gear.filter((g) => !g.retired).map((g) => g.name.toLowerCase()));
   const ideas = GEAR_SUGGESTIONS.filter(([n]) => !have.has(n.toLowerCase())).slice(0, shelf.length < 5 ? 8 - shelf.length : 0);
   const gearCard = h("div.card.gear-pick",
-    h("div.row", h("b.grow", first0 ? `Gear used · ${picked.length}` : "Gear for tonight"),
+    h("div.row", h("b.grow", first0 ? `Gear used · ${picked.length}` : "Gear for today"),
       h("button.ghost", { onclick: () => go("gear") }, shelf.length ? "Manage" : "Scan or add")),
     shelf.length ? null
       : h("p.small.muted", { style: "margin:4px 0" }, "Tap what you use. It's saved to your shelf and picked by default next time."),
@@ -285,7 +285,7 @@ export function render(root, { state, refresh, go, back }) {
         onclick: () => toggleGear(g.id),
       }, `${catEmoji(g.category)} ${g.name}`)),
       ideas.map(([n, c]) => h("button.chip.idea", { onclick: () => quickAdd(n, c) }, `+ ${n}`))),
-    !first0 && shelf.length ? h("p.small.muted", { style: "margin:6px 0 0" }, "Your usual gear is picked. Tap Shower to log it.") : null);
+    !first0 && shelf.length ? h("p.small.muted", { style: "margin:6px 0 0" }, "Your usual gear is picked. It's saved when you log the routine.") : null);
 
   // ---- Checklist ----
   const list = h("ul.checklist", items.filter((i) => i.active && i.id !== SHOWER_ID).map((item) => {

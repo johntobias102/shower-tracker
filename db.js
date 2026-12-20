@@ -3,7 +3,9 @@
 
 import { APP_NAME, SCHEMA_VERSION, DEFAULT_ITEMS, DEFAULT_SETTINGS } from "./config.js";
 
-const DB_NAME = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+// Fixed name: the app was first called Shower Tracker. Renaming the app must not
+// change this, or the phone would open an empty database.
+const DB_NAME = "shower-tracker";
 export const STORES = ["items", "days", "skinChecks", "badges", "settings", "gear", "feedback"];
 
 let dbPromise = null;
