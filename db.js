@@ -4,7 +4,7 @@
 import { APP_NAME, SCHEMA_VERSION, DEFAULT_ITEMS, DEFAULT_SETTINGS } from "./config.js";
 
 const DB_NAME = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-export const STORES = ["items", "days", "skinChecks", "badges", "settings", "gear"];
+export const STORES = ["items", "days", "skinChecks", "badges", "settings", "gear", "feedback"];
 
 let dbPromise = null;
 
@@ -35,7 +35,11 @@ function migrate(db, oldVersion, tx) {
       store.put({ ...mw, id: "mouthwash_pm", name: "Mouthwash (night)", order: mw.order + 1, builtIn: false });
     };
   }
-  // if (oldVersion < 4) { ... next migration ... }
+  if (oldVersion < 4) {
+    // Feedback: notes for the developer, with a status the developer sets.
+    db.createObjectStore("feedback", { keyPath: "id" });
+  }
+  // if (oldVersion < 5) { ... next migration ... }
 }
 
 function seedDefaults(tx) {
@@ -94,16 +98,17 @@ export async function setSetting(key, value) { return put("settings", { key, val
 
 // ---- Load everything scoring needs in one go. ----
 export async function loadAll() {
-  const [items, dayRows, skinChecks, badgeRows, settings, gear] = await Promise.all([
-    getAll("items"), getAll("days"), getAll("skinChecks"), getAll("badges"), getSettings(), getAll("gear"),
+  const [items, dayRows, skinChecks, badgeRows, settings, gear, feedback] = await Promise.all([
+    getAll("items"), getAll("days"), getAll("skinChecks"), getAll("badges"), getSettings(), getAll("gear"), getAll("feedback"),
   ]);
+  feedback.sort((a, b) => a.n - b.n);
   gear.sort((a, b) => (a.addedAt < b.addedAt ? -1 : 1));
   items.sort((a, b) => a.order - b.order);
   const days = {};
   dayRows.forEach((d) => { days[d.date] = d; });
   const badges = {};
   badgeRows.forEach((b) => { badges[b.badgeId] = b.firstUnlockedAt; });
-  return { items, days, skinChecks, badges, settings, gear };
+  return { items, days, skinChecks, badges, settings, gear, feedback };
 }
 
 // Wipe every store and reseed the default checklist and settings.

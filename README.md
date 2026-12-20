@@ -39,6 +39,23 @@ streak without growing it. It earns no points and never earns the twist star.
 One counts per `RINSE_EVERY` days (7); a second one in that window is treated
 like a missed day (a shield covers it if you have one).
 
+## Feedback loop
+
+The Feedback tab keeps notes for the developer on the phone (IndexedDB store
+`feedback`). Copy or Share sends unsent items as text; paste them into the
+Claude chat. Claude sets each item's status in `feedback-status.json` at the
+repo root:
+
+```json
+{ "items": { "F1": { "status": "r4r", "note": "Done in v13.", "at": "2026-12-20T22:00:00Z" } } }
+```
+
+Statuses: `not_started`, `in_progress`, `r4r` (ready for review), `completed`.
+The app fetches the file from its own site when the tab opens and applies an
+entry only if `at` is newer than the phone's last change. On the phone, an R4R
+item gets "Looks good" (completed) or "Needs changes" (back to not started,
+with a follow-up note to send).
+
 ## Look
 
 White type and frosted panels on a blue gradient, the same as the share

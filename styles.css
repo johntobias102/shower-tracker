@@ -611,3 +611,14 @@ ul.log li.group { font-size: 11px; font-weight: 700; text-transform: uppercase; 
 .item-row.editing { padding-bottom: 12px; }
 .item-row.editing .row { margin-top: 8px; }
 .twist .twist-do { flex-basis: 100%; margin: 6px 0 0; }
+
+/* ---------- Feedback ---------- */
+.tabbar button { font-size: 10px; }
+.fb-item { padding: 12px 14px; }
+.fb-text { white-space: pre-wrap; margin: 6px 0; }
+.fb-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--accent-soft); white-space: nowrap; }
+.fb-r4r { border-color: var(--shield); }
+.fb-in_progress { border-color: var(--accent); }
+.fb-note { background: var(--bg); border-radius: 10px; padding: 8px 10px; font-size: 14px; margin: 6px 0; }
+.fb-done summary { font-weight: 700; font-size: 16px; margin: 18px 0 6px; }
+.fb-done .fb-item { opacity: .8; }

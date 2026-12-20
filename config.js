@@ -5,7 +5,7 @@
 export const APP_NAME = "Shower Tracker";
 
 // Bump when the IndexedDB layout changes, and add a step in db.js migrate().
-export const SCHEMA_VERSION = 3; // v2 added the gear store, v3 split mouthwash into morning and night
+export const SCHEMA_VERSION = 4; // v2 gear store, v3 mouthwash morning/night, v4 feedback store
 
 // The built-in shower item. It cannot be removed and is the only streak driver.
 export const SHOWER_ID = "shower";

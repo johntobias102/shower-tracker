@@ -1,0 +1,4 @@
+{
+  "about": "Statuses for the in-app Feedback tab. Claude edits this; the app reads it. Status: not_started, in_progress, r4r, completed. 'at' must be newer than the phone's last change for it to apply.",
+  "items": {}
+}

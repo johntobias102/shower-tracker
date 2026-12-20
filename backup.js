@@ -65,6 +65,7 @@ export function validateBackup(obj) {
   if (typeof obj.schemaVersion !== "number") return { ok: false, error: "The backup has no schema version." };
   if (obj.schemaVersion > SCHEMA_VERSION) return { ok: false, error: "This backup is from a newer version of the app. Update first." };
   if (!obj.stores.gear) obj.stores.gear = []; // v1 backups predate gear
+  if (!obj.stores.feedback) obj.stores.feedback = []; // before v4
   for (const name of STORES) {
     if (!Array.isArray(obj.stores[name])) return { ok: false, error: `The backup is missing "${name}".` };
   }
@@ -105,7 +106,7 @@ export async function importBackup(obj, mode) {
   }
 
   // Merge
-  const [items, days, skin, badges, gear] = await Promise.all(["items", "days", "skinChecks", "badges", "gear"].map(getAll));
+  const [items, days, skin, badges, gear, feedback] = await Promise.all(["items", "days", "skinChecks", "badges", "gear", "feedback"].map(getAll));
   const byKey = (arr, k) => Object.fromEntries(arr.map((x) => [x[k], x]));
   const dayMap = byKey(days, "date");
   const mergedDays = incoming.days.filter((d) => !dayMap[d.date] || newestStamp(d) > newestStamp(dayMap[d.date]));
@@ -120,5 +121,6 @@ export async function importBackup(obj, mode) {
     skinChecks: incoming.skinChecks.filter((c) => !skinIds.has(c.id)),
     badges: mergedBadges,
     gear: incoming.gear.filter((g) => !gearIds.has(g.id)),
+    feedback: incoming.feedback.filter((f) => !feedback.some((x) => x.id === f.id)),
   });
 }
