@@ -5,7 +5,7 @@
 
 import { SHIELDS, POINTS, RINSE_ID, BADGES, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
-import { addDays, parseKey, dateKey } from "../scoring.js";
+import { addDays, parseKey, dateKey, isDaily } from "../scoring.js";
 import { h, fmtDate, dragToClose } from "../ui.js";
 import { twistAction, rinseAllowed } from "./day.js";
 import { unreadCount } from "./inbox.js";
@@ -92,7 +92,7 @@ export function render(root, ctx) {
     h("div.month-title", h("b", ev ? `${ev.emoji} ${ev.name}` : monthTitle),
       h("span.small.muted", `${monthTitle} · Level ${result.level.level}`)),
     h("button.icon-btn", { "aria-label": "Next month", disabled: monthOffset >= 12, onclick: () => { monthOffset++; redraw(); } }, "›"),
-    h("button.icon-btn.bell", { "aria-label": unread ? `Inbox, ${unread} new` : "Inbox", onclick: () => go("inbox") }, "🔔",
+    h("button.icon-btn.bell", { "aria-label": unread ? `Inbox, ${unread} new` : "Inbox", onclick: () => go("inbox") }, "✉️",
       unread ? h("span.dot", unread > 9 ? "9+" : unread) : null),
     h("button.icon-btn.settings-btn", { "aria-label": "Settings", onclick: () => go("settings") }, "⚙️"));
 
@@ -177,7 +177,7 @@ export function render(root, ctx) {
   if (monthOffset === 0 && recapEnd && settings.recapDismissed !== recapEnd && Object.keys(days).length) {
     const start = addDays(recapEnd, -6);
     let showers = 0, pts = 0, done = 0, possible = 0;
-    const daily = state.data.items.filter((i) => i.active && i.cadence === "daily" && i.countsForFullRoutine);
+    const daily = state.data.items.filter((i) => i.active && isDaily(i) && i.countsForFullRoutine);
     for (let k = start; k <= recapEnd; k = addDays(k, 1)) {
       const ids = new Set((days[k]?.entries || []).map((e) => e.itemId));
       if (ids.has("shower")) showers++;

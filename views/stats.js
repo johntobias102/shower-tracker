@@ -3,7 +3,7 @@
 // gap), tags, month shelves, top badges and share cards.
 
 import { SHOWER_ID, TAGS, BADGES, EVENTS, GEAR_CATEGORIES } from "../config.js";
-import { addDays, dateKey, isMorning, parseKey, showerTime, spending, spendByItem } from "../scoring.js";
+import { addDays, dateKey, isMorning, parseKey, showerTime, spending, spendByItem, itemEvery } from "../scoring.js";
 import { shareCard } from "../share.js";
 import { h, fmtNum, fmtDate, fmtMoney } from "../ui.js";
 
@@ -147,16 +147,17 @@ export function render(root, ctx) {
 
   // ---- Routine breakdown: how often each item got done ----
   const { items } = state.data;
-  const weeks = Math.max(1, s.elapsed / 7);
   const breakdown = h("div.card",
     h("div.row", h("b.grow", "Routine breakdown"), h("span.small.muted", `${s.elapsed} day${s.elapsed === 1 ? "" : "s"}`)),
     h("ul.bd", items.filter((i) => i.active || s.itemDays[i.id]).map((i) => {
       const n = i.id === SHOWER_ID ? s.showers : s.itemDays[i.id] || 0;
-      const daily = i.cadence === "daily";
-      const pct = daily ? Math.min(100, s.elapsed ? (n / s.elapsed) * 100 : 0) : Math.min(100, (n / weeks) * 100);
+      // Share of the times it was due: every day for daily items, every N days for the rest.
+      const every = i.id === SHOWER_ID ? 1 : itemEvery(i);
+      const due = Math.max(1, Math.floor(s.elapsed / every));
+      const pct = s.elapsed ? Math.min(100, (n / due) * 100) : 0;
       return h("li",
         h("div.row", h("span.grow", i.id === SHOWER_ID ? `🚿 ${i.name}` : i.name),
-          h("b", `${n}×`), h("span.small.muted", { style: "min-width:64px;text-align:right" }, daily ? `${Math.round(pct)}% of days` : `${(n / weeks).toFixed(1)}/week`)),
+          h("b", `${n}×`), h("span.small.muted", { style: "min-width:64px;text-align:right" }, every === 1 ? `${Math.round(pct)}% of days` : `${Math.round(pct)}% on pace`)),
         h("div.level-bar.thin", h("div", { style: `width:${pct}%;background:var(--good)` })));
     })));
 

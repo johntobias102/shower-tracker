@@ -4,7 +4,7 @@
 
 import { SHOWER_ID, RINSE_ID, RINSE_EVERY, POINTS, TAGS, TAG_GROUPS, MOODS, TEMPS, GEAR_CATEGORIES, GEAR_SUGGESTIONS, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
-import { addDays, showerTime, weeklyDoneOn, gearItems, itemSlot } from "../scoring.js";
+import { addDays, showerTime, gearItems, itemSlot, isDaily, dueInfo, everyLabel } from "../scoring.js";
 import { editableDays } from "./today.js";
 import { h, fmtDate, fmtTime as fmtTimeShort, dragToClose } from "../ui.js";
 
@@ -130,7 +130,7 @@ export function render(root, { state, refresh, go, back }) {
     return;
   }
 
-  const routine = items.filter((i) => i.active && i.cadence === "daily" && i.countsForFullRoutine);
+  const routine = items.filter((i) => i.active && isDaily(i) && i.countsForFullRoutine);
   const doneIds = new Set(entries.map((e) => e.itemId));
   const doneCount = routine.filter((i) => doneIds.has(i.id)).length;
   const showerItem = items.find((i) => i.id === SHOWER_ID) || { name: "Shower", points: POINTS.shower || 50 };
@@ -305,9 +305,10 @@ export function render(root, { state, refresh, go, back }) {
     const options = gear.filter((g) => !g.retired && gearItems(g, items).includes(item.id));
     const usedIds = done ? entry.gear || [] : options.filter((g) => g.usual).map((g) => g.id);
     const bits = [];
-    if (item.cadence === "weekly") {
-      const last = weeklyDoneOn(days, item.id, date);
-      bits.push(last ? `Weekly · done ${last === date ? "today" : fmtDate(last, { weekday: "short" })}` : "Weekly · due");
+    if (!isDaily(item)) {
+      const d = dueInfo(days, item, date);
+      const when = d.last === date ? "done today" : d.due ? "due" : `next ${d.next === addDays(date, 1) ? "tomorrow" : fmtDate(d.next, { weekday: "short" })}`;
+      bits.push(`${everyLabel(d.every)} · ${when}`);
     }
     if (usedIds.length) bits.push(usedIds.map(gearName).filter(Boolean).join(", "));
     const li = h("li.check-li",
@@ -331,15 +332,28 @@ export function render(root, { state, refresh, go, back }) {
   };
   const others = items.filter((i) => i.active && i.id !== SHOWER_ID);
   const slots = [
-    ["🌅 Morning", others.filter((i) => i.cadence === "daily" && itemSlot(i) === "am")],
-    ["🌙 Night", others.filter((i) => i.cadence === "daily" && itemSlot(i) === "pm")],
-    ["Anytime", others.filter((i) => i.cadence === "daily" && itemSlot(i) === "any")],
-    ["Weekly", others.filter((i) => i.cadence !== "daily")],
+    ["🌅 Morning", others.filter((i) => isDaily(i) && itemSlot(i) === "am")],
+    ["🌙 Night", others.filter((i) => isDaily(i) && itemSlot(i) === "pm")],
+    ["Anytime", others.filter((i) => isDaily(i) && itemSlot(i) === "any")],
+    ["🔁 Every few days", others.filter((i) => !isDaily(i))],
   ].filter(([, l]) => l.length);
   const list = slots.map(([label, l]) => [
     h("div.slot-head.small", label),
     h("ul.checklist", l.flatMap((i) => [itemRow(i)].flat())),
   ]);
+
+  // ---- Skin check-in: a photo and a 1–5 rating, about once a week ----
+  let skinRow = null;
+  if (isToday) {
+    const lastSkin = [...state.data.skinChecks].filter((c) => c.date <= date).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    const skinToday = lastSkin?.date === date;
+    const skinSub = skinToday ? "Done today" : lastSkin ? `Last ${fmtDate(lastSkin.date, { weekday: "short" })} · about once a week` : "Photo and a rating, about once a week";
+    skinRow = [h("div.slot-head.small", "📷 Skin"), h("ul.checklist", h("li.check-li",
+      h("button.check" + (skinToday ? ".done" : ""), { onclick: () => go("skin") },
+        h("span.box", { "aria-hidden": "true" }, skinToday ? "✓" : "📷"),
+        h("span.label", "Skin check-in", h("span.sub", skinSub)),
+        h("span.pts", { "aria-hidden": "true" }, "›"))))];
+  }
 
   root.append(...[
     header,
@@ -353,6 +367,7 @@ export function render(root, { state, refresh, go, back }) {
     h("div.row.section-head", h("h2.grow", "Routine"),
       h("span.small.muted", `${doneCount} of ${routine.length}${res?.fullRoutine ? ` · full routine +${POINTS.fullRoutine}` : ""}`)),
     ...list.flat(),
+    ...(skinRow || []),
     sheet,
   ].filter(Boolean));
 

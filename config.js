@@ -7,7 +7,7 @@ import { scenePieces } from "./scenes.js";
 export const APP_NAME = "Routine Tracker";
 
 // Bump when the IndexedDB layout changes, and add a step in db.js migrate().
-export const SCHEMA_VERSION = 4; // v2 gear store, v3 mouthwash morning/night, v4 feedback store
+export const SCHEMA_VERSION = 5; // v2 gear store, v3 mouthwash morning/night, v5 drops a v4 store
 
 // The built-in main item (id "shower" for old data; shown as "Routine").
 // It cannot be removed and is the only streak driver.
@@ -64,16 +64,17 @@ export const DEFAULT_SETTINGS = {
 // Routines at or after this hour count toward Night Owl.
 export const NIGHT_HOUR = 18;
 
-// Default checklist. cadence: "daily" or "weekly" (done once in the last 7 days).
+// Default checklist. every: how often it's due, in days (1 = daily). Only daily
+// items count toward the full routine.
 export const DEFAULT_ITEMS = [
-  { id: SHOWER_ID,  name: "Shower",              points: 50, cadence: "daily",  countsForFullRoutine: true,  builtIn: true },
-  { id: "teeth_am", name: "Brush teeth (morning)", points: 5, cadence: "daily",  countsForFullRoutine: true },
-  { id: "teeth_pm", name: "Brush teeth (night)",   points: 5, cadence: "daily",  countsForFullRoutine: true },
-  { id: "mouthwash", name: "Mouthwash (morning)",  points: 5, cadence: "daily",  countsForFullRoutine: true },
-  { id: "mouthwash_pm", name: "Mouthwash (night)", points: 5, cadence: "daily",  countsForFullRoutine: true },
-  { id: "face",     name: "Wash face",             points: 5, cadence: "daily",  countsForFullRoutine: true },
-  { id: "ears",     name: "Clean ears",            points: 5, cadence: "weekly", countsForFullRoutine: false },
-  { id: "shave",    name: "Shave or trim",         points: 10, cadence: "weekly", countsForFullRoutine: false },
+  { id: SHOWER_ID,  name: "Shower",              points: 50, every: 1, countsForFullRoutine: true,  builtIn: true },
+  { id: "teeth_am", name: "Brush teeth (morning)", points: 5, every: 1, countsForFullRoutine: true },
+  { id: "teeth_pm", name: "Brush teeth (night)",   points: 5, every: 1, countsForFullRoutine: true },
+  { id: "mouthwash", name: "Mouthwash (morning)",  points: 5, every: 1, countsForFullRoutine: true },
+  { id: "mouthwash_pm", name: "Mouthwash (night)", points: 5, every: 1, countsForFullRoutine: true },
+  { id: "face",     name: "Wash face",             points: 5, every: 1, countsForFullRoutine: true },
+  { id: "ears",     name: "Clean ears",            points: 5, every: 2, countsForFullRoutine: false },
+  { id: "shave",    name: "Shave or trim",         points: 10, every: 4, countsForFullRoutine: false },
 ].map((item, i) => ({ builtIn: false, active: true, order: i, ...item }));
 
 // Levels by lifetime points. Past the last one: +4,000 per level.

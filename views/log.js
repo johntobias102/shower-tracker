@@ -2,7 +2,7 @@
 // skin check-ins and gear purchases. Tap a row to see or edit it.
 
 import { SHOWER_ID, RINSE_ID, TAGS, MOODS, TEMPS, GEAR_CATEGORIES, eventFor } from "../config.js";
-import { addDays, parseKey, showerTime } from "../scoring.js";
+import { addDays, parseKey, showerTime, isDaily } from "../scoring.js";
 import { h, fmtDate, fmtTime, fmtMoney } from "../ui.js";
 
 let filter = "all"; // all | shower | skin | gear
@@ -11,7 +11,7 @@ let query = "";
 // One row per thing logged: { date, sort, kind, emoji, title, stars, lines[], open() }.
 function rows(state, go) {
   const { days, skinChecks, gear, settings, items } = state.data;
-  const routine = items.filter((i) => i.active && i.cadence === "daily" && i.countsForFullRoutine && i.id !== SHOWER_ID);
+  const routine = items.filter((i) => i.active && isDaily(i) && i.countsForFullRoutine && i.id !== SHOWER_ID);
   const itemName = (id) => items.find((i) => i.id === id)?.name || id;
   const { result } = state;
   const allTags = [...TAGS, ...(settings.customTags || [])];
@@ -27,7 +27,7 @@ function rows(state, go) {
     const ev = eventFor(k);
     const door = ev && ev.days.find((x) => x.date === k);
     const er = ev && result.events[ev.id]?.days[k];
-    // The rest of the routine that day: "✓ 4 of 6 routine" (+ weekly extras).
+    // The rest of the routine that day: "✓ 4 of 6 routine" (+ every-few-days extras).
     const ids = new Set(entries.map((e) => e.itemId));
     const doneR = routine.filter((i) => ids.has(i.id)).length;
     const extras = [...ids].filter((id) => id !== SHOWER_ID && id !== RINSE_ID && !routine.some((i) => i.id === id)).map(itemName);
@@ -107,7 +107,8 @@ export function render(root, ctx) {
   }
 
   root.append(
-    h("div.row", h("h1.grow", "Log"), h("button.secondary", { onclick: () => go("skin") }, "🪞 Skin check-in")),
+    ctx.back ? h("button.ghost.back", { onclick: ctx.back }, "‹ Settings") : null,
+    h("h1", "Log"),
     h("div.chips", [["all", "All"], ["shower", "🚿 Showers"], ["skin", "🪞 Skin"], ["gear", "🧴 Gear"]].map(([id, label]) =>
       h("button.chip", { "aria-pressed": String(filter === id), onclick: () => { filter = id; redraw(); } }, label))),
     h("div", { style: "margin:10px 0" }, search),

@@ -63,27 +63,18 @@ streak without growing it. It earns no points and never earns the twist star.
 One counts per `RINSE_EVERY` days (7); a second one in that window is treated
 like a missed day (a shield covers it if you have one).
 
-## Feedback loop
+## Checklist frequency
 
-The Feedback tab keeps notes for the developer on the phone (IndexedDB store
-`feedback`). Copy or Share sends unsent items as text; paste them into the
-Claude chat. Claude sets each item's status in `feedback-status.json` at the
-repo root:
-
-```json
-{ "items": { "F1": { "status": "r4r", "note": "Done in 1.4.1.", "at": "2026-12-20T22:00:00Z" } } }
-```
-
-Statuses: `not_started`, `in_progress`, `r4r` (ready for review), `completed`.
-The app fetches the file from its own site when the tab opens and applies an
-entry only if `at` is newer than the phone's last change. On the phone, an R4R
-item gets "Looks good" (completed) or "Needs changes" (back to not started,
-with a follow-up note to send).
+Each item has `every` (days). 1 is daily and can count toward the full
+routine. Anything longer shows under "Every few days" on the day screen and
+is due once that many days have passed since you last did it. Items saved
+before 1.8 carried `cadence` ("daily"/"weekly"); `itemEvery()` in
+`scoring.js` still reads it.
 
 ## Look
 
 White type and frosted panels on a blue gradient, the same as the share
-cards. Settings → Look: Light is bright blue, Dark is deep blue, Auto follows
+cards. Settings → Appearance: Light is bright blue, Dark is deep blue, Auto follows
 the phone.
 
 ## Renaming
@@ -120,13 +111,14 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.8.0 | Checklist items repeat every N days (ears every other day, shave every 4 days by default; presets or custom). Settings redone as iPhone-style grouped lists with pages; Log moved into Settings; skin check-in on the day checklist; ✉️ inbox. Feedback tab removed (database v5 drops its store). |
 | 1.7.0 | Build tab: each month is a picture you assemble one piece per shower (tree, snowy town, chocolates, garden, rainbow, bouquet, beach, campsite, aquarium, bookshelf, pumpkins, feast). Gaps for missed days, topper for a full month, gallery, share image. Calendar rewards are the scene pieces. |
 | 1.6.0 | Gear per checklist item (used-for, true cost per use, spend by item); run-out forecast on To buy; one-tap Log on Home; Morning/Night groups; Sunday recap; one card for 3+ new badges; Log shows routine items; tags and long Stats cards fold; future rewards hidden (Settings → Look). |
 | 1.5.1 | Badges get a List view like Poop Map's achievements (✓ date, Earned ×N, rarity on the right), Recently earned, rarity colors; Stats badge card shows recent badges. |
 | 1.5.0 | Shower is a checklist row again (it keeps the streak); Stats routine breakdown and spending by category; Gear as an inventory (spares, running low, to-buy list); badges as a medallion collection. |
 | 1.4.2 | Swipe down to close sheets; "doors" → days; full month and future months visible; loofah gets 🧽. |
 | 1.4.1 | Shower → routine wording; "tonight" → today. |
-| 1.4.0 | Reminder card, log sheet, inbox, light days, Log tab, profile stats, Feedback tab. |
+| 1.4.0 | Reminder card, log sheet, inbox, light days, Log tab, profile stats. |
 | 1.3.0 | Calendar home, blue theme, gear picker, morning and night mouthwash. |
 | 1.2.0 | Gear tab, Week/Month/Year stats, share cards, Light/Dark/Auto. |
 | 1.1.0 | Gear with barcode scanner and spending, ratings and tags, Fresh Start event. |

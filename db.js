@@ -6,7 +6,7 @@ import { APP_NAME, SCHEMA_VERSION, DEFAULT_ITEMS, DEFAULT_SETTINGS } from "./con
 // Fixed name: the app was first called Shower Tracker. Renaming the app must not
 // change this, or the phone would open an empty database.
 const DB_NAME = "shower-tracker";
-export const STORES = ["items", "days", "skinChecks", "badges", "settings", "gear", "feedback"];
+export const STORES = ["items", "days", "skinChecks", "badges", "settings", "gear"];
 
 let dbPromise = null;
 
@@ -37,11 +37,11 @@ function migrate(db, oldVersion, tx) {
       store.put({ ...mw, id: "mouthwash_pm", name: "Mouthwash (night)", order: mw.order + 1, builtIn: false });
     };
   }
-  if (oldVersion < 4) {
-    // Feedback: notes for the developer, with a status the developer sets.
-    db.createObjectStore("feedback", { keyPath: "id" });
+  // Version 4 added a store that version 5 removed again.
+  if (oldVersion >= 4 && oldVersion < 5 && db.objectStoreNames.contains("feedback")) {
+    db.deleteObjectStore("feedback");
   }
-  // if (oldVersion < 5) { ... next migration ... }
+  // if (oldVersion < 6) { ... next migration ... }
 }
 
 function seedDefaults(tx) {
@@ -100,17 +100,16 @@ export async function setSetting(key, value) { return put("settings", { key, val
 
 // ---- Load everything scoring needs in one go. ----
 export async function loadAll() {
-  const [items, dayRows, skinChecks, badgeRows, settings, gear, feedback] = await Promise.all([
-    getAll("items"), getAll("days"), getAll("skinChecks"), getAll("badges"), getSettings(), getAll("gear"), getAll("feedback"),
+  const [items, dayRows, skinChecks, badgeRows, settings, gear] = await Promise.all([
+    getAll("items"), getAll("days"), getAll("skinChecks"), getAll("badges"), getSettings(), getAll("gear"),
   ]);
-  feedback.sort((a, b) => a.n - b.n);
   gear.sort((a, b) => (a.addedAt < b.addedAt ? -1 : 1));
   items.sort((a, b) => a.order - b.order);
   const days = {};
   dayRows.forEach((d) => { days[d.date] = d; });
   const badges = {};
   badgeRows.forEach((b) => { badges[b.badgeId] = b.firstUnlockedAt; });
-  return { items, days, skinChecks, badges, settings, gear, feedback };
+  return { items, days, skinChecks, badges, settings, gear };
 }
 
 // Wipe every store and reseed the default checklist and settings.

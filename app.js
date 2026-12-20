@@ -14,10 +14,9 @@ import * as gear from "./views/gear.js";
 import * as day from "./views/day.js";
 import * as log from "./views/log.js";
 import * as inbox from "./views/inbox.js";
-import * as feedback from "./views/feedback.js";
 
-const VIEWS = { today, build, log, stats, badges, skin, settings, gear, day, inbox, feedback };
-const TABS = ["today", "build", "log", "stats", "gear", "badges", "feedback"]; // the rest open from these, with a Back button
+const VIEWS = { today, build, log, stats, badges, skin, settings, gear, day, inbox };
+const TABS = ["today", "build", "stats", "gear", "badges"]; // the rest open from these, with a Back button
 const view = document.getElementById("view");
 const tabbar = document.querySelector(".tabbar");
 
@@ -29,6 +28,7 @@ export const state = {
   selectedDate: todayKey(), // the day open in the day screen
   tab: "today",
   lastTab: "today",    // where Back goes from settings and day
+  stack: [],           // screens opened from other non-tab screens, for Back
   openedAt: Date.now(), // when the app was last opened (for Speed Logger)
 };
 
@@ -91,14 +91,16 @@ function render() {
     b.setAttribute("aria-current", b.dataset.tab === current ? "page" : "false"));
   view.replaceChildren();
   // Screens outside the tab bar get a Back button.
-  const back = TABS.includes(state.tab) ? null : () => go(state.lastTab);
+  const back = TABS.includes(state.tab) ? null : () => go(state.stack.pop() || state.lastTab, { back: true });
   VIEWS[state.tab].render(view, { state, refresh, go, back });
 }
 
-export function go(tab) {
+export function go(tab, { back = false } = {}) {
   if (!VIEWS[tab]) tab = "today";
   if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
-  if (TABS.includes(state.tab) && !TABS.includes(tab)) state.lastTab = state.tab;
+  if (TABS.includes(tab)) state.stack = [];
+  else if (TABS.includes(state.tab)) { state.lastTab = state.tab; state.stack = []; }
+  else if (!back && tab !== state.tab) state.stack.push(state.tab);
   state.tab = tab;
   VIEWS[tab].onEnter?.(); // let a screen reset its own state when opened
   window.scrollTo(0, 0);
@@ -232,11 +234,22 @@ async function start() {
     if (main && main.name === "Shower") await put("items", { ...main, name: "Routine" });
     await setSetting("routineRenamed", true);
   }
-  // One time: Shower is a checklist item again (feedback F1). Undo the rename above.
+  // One time: Shower is a checklist item again. Undo the rename above.
   if (!s.showerItemBack) {
     const main = (await loadAll()).items.find((i) => i.id === "shower");
     if (main && main.name === "Routine") await put("items", { ...main, name: "Shower" });
     await setSetting("showerItemBack", true);
+  }
+  // One time (1.8): items get a frequency in days instead of daily/weekly.
+  // Ears go to every other day and shaving to every 4 days.
+  if (!s.everySet) {
+    for (const i of (await loadAll()).items) {
+      if (i.every) continue;
+      const { cadence, ...rest } = i;
+      const every = i.id === "ears" ? 2 : i.id === "shave" ? 4 : cadence === "weekly" ? 7 : 1;
+      await put("items", { ...rest, every });
+    }
+    await setSetting("everySet", true);
   }
   // One time: the editable window's default went from 2 past days to 3.
   if (!s.editWindowBumped) {

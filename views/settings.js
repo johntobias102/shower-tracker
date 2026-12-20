@@ -1,133 +1,283 @@
-// views/settings.js — checklist editing, windows, reminder guide, backup, reset.
+// views/settings.js — iPhone-style settings: a main list with pages for the
+// checklist (and each item), appearance, rules, reminder, backup and about.
 
 import { APP_NAME, POINTS, SHOWER_ID } from "../config.js";
 import { put, setSetting, resetAll } from "../db.js";
 import { exportBackup, validateBackup, importBackup } from "../backup.js";
 import { h, fmtDate } from "../ui.js";
-import { itemSlot } from "../scoring.js";
+import { itemSlot, itemEvery, everyLabel } from "../scoring.js";
 
+let page = "main";        // main | checklist | item | look | rules | reminder | backup | about
+let itemId = null;        // the item open on the item page
 let pendingImport = null; // { obj, summary } after a file is picked
-let message = "";         // one-line status after export or import
+let message = "";         // one-line status after export, import or reset
 let updateMsg = "";       // result of "Check for updates"
-let editingItem = null;   // checklist item open for editing
+let customOpen = false;   // the custom frequency field is showing
+
+// Opening Settings from elsewhere starts on the main list.
+export function onEnter() { page = "main"; itemId = null; customOpen = false; }
 
 const fmt12 = (hhmm) => {
   const [hh, mm] = hhmm.split(":").map(Number);
   return new Date(2000, 0, 1, hh, mm).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 };
+const SLOT_LABEL = { am: "Morning", pm: "Night", any: "Anytime" };
+const FREQS = [1, 2, 3, 4, 7, 14, 30];
+const freqName = (n) => (n === 30 ? "Monthly" : everyLabel(n));
+
+// ---------- Building blocks ----------
+// A grouped section: optional header above, rounded group, optional footer below.
+const section = (header, rows, footer) => h("section.ios-sec",
+  header ? h("h3.ios-head", header) : null,
+  h("div.ios-group", rows.flat().filter(Boolean)),
+  footer ? h("p.ios-foot", footer) : null);
+
+// One row. icon: [emoji, color]. A row with onclick is a button with a chevron,
+// unless it's a choice (check) or an action. right: a switch or an input.
+function row({ icon, label, sub, value, onclick, right, check, action, danger, dim }) {
+  const kids = [
+    icon ? h("span.ios-icon", { style: `background:${icon[1]}`, "aria-hidden": "true" }, icon[0]) : null,
+    h("span.ios-label", label, sub ? h("span.ios-sub", sub) : null),
+    value != null ? h("span.ios-value", value) : null,
+    right || null,
+    check ? h("span.ios-check", { "aria-hidden": "true" }, "✓") : null,
+    onclick && !action && check === undefined ? h("span.ios-chev", { "aria-hidden": "true" }, "›") : null,
+  ];
+  const cls = (onclick ? "button" : "div") + ".ios-row" + (action ? ".ios-action" : "") + (danger ? ".ios-danger" : "") + (dim ? ".ios-dim" : "");
+  return h(cls, onclick ? { onclick, ...(check !== undefined ? { "aria-pressed": String(!!check) } : {}) } : {}, kids);
+}
+const toggle = (checked, onchange, label) =>
+  h("input.switch", { type: "checkbox", role: "switch", checked, "aria-label": label, onchange: (e) => onchange(e.target.checked) });
 
 export function render(root, ctx) {
   const { state, refresh } = ctx;
   const { items, settings } = state.data;
   const saveSetting = async (key, value) => { await setSetting(key, value); await refresh(); };
   const saveItem = async (item) => { await put("items", item); await refresh(); };
+  const open = (p, id = null) => { page = p; itemId = id; customOpen = false; window.scrollTo(0, 0); refresh(); };
+
+  const nav = (label, to) => h("button.ghost.back", { onclick: to }, "‹ " + label);
+  const banner = message ? h("div.banner", h("span.grow", message),
+    h("button.ghost", { "aria-label": "Dismiss", onclick: () => { message = ""; refresh(); } }, "✕")) : null;
+
+  const ordered = [...items].sort((a, b) => a.order - b.order);
+  const item = page === "item" ? items.find((i) => i.id === itemId) : null;
+  if (page === "item" && !item) page = "checklist";
+
+  // ---------- Main list ----------
+  function main() {
+    const active = items.filter((i) => i.active).length;
+    return [
+      ctx.back ? nav("Back", ctx.back) : null,
+      h("h1.ios-title", "Settings"),
+      banner,
+      section(null, [
+        row({ icon: ["✅", "#34c759"], label: "Checklist", value: `${active} items`, onclick: () => open("checklist") }),
+        row({ icon: ["📜", "#ff9500"], label: "Log", onclick: () => ctx.go("log") }),
+      ]),
+      section("Display", [
+        row({ icon: ["🎨", "#5856d6"], label: "Appearance", value: { auto: "Auto", light: "Light", dark: "Dark" }[settings.theme || "auto"], onclick: () => open("look") }),
+        row({ icon: ["🎁", "#ff2d55"], label: "Show upcoming rewards", right: toggle(!!settings.showUpcoming, (v) => saveSetting("showUpcoming", v), "Show upcoming rewards") }),
+      ], "Off keeps future calendar rewards a surprise."),
+      section("Routine", [
+        row({ icon: ["⏱️", "#007aff"], label: "Rules", onclick: () => open("rules") }),
+        row({ icon: ["⏰", "#ff3b30"], label: "Daily reminder", value: fmt12(settings.reminderTime), onclick: () => open("reminder") }),
+      ]),
+      section("Data", [
+        row({ icon: ["☁️", "#30b0c7"], label: "Backup", value: settings.lastExportAt ? fmtDate(settings.lastExportAt.slice(0, 10)) : "Never", onclick: () => open("backup") }),
+        row({ icon: ["🔍", "#8e8e93"], label: "Product lookup", right: toggle(!!settings.productLookup, (v) => saveSetting("productLookup", v), "Product lookup for scanned barcodes") }),
+      ], "Product lookup sends only a scanned barcode number to Open Beauty Facts to fill in the name and brand. Nothing else leaves this phone."),
+      section(null, [row({ icon: ["ℹ️", "#8e8e93"], label: "About", onclick: () => open("about") })]),
+      section(null, [row({ label: "Reset all data", action: true, danger: true, onclick: doReset })]),
+    ];
+  }
 
   // ---------- Checklist ----------
-  const ordered = [...items].sort((a, b) => a.order - b.order);
-  const movable = ordered.filter((i) => i.id !== SHOWER_ID);
-  async function move(item, dir) {
-    const idx = movable.indexOf(item);
-    const other = movable[idx + dir];
-    if (!other) return;
-    await put("items", { ...item, order: other.order });
-    await put("items", { ...other, order: item.order });
-    await refresh();
+  function checklist() {
+    const shower = ordered.find((i) => i.id === SHOWER_ID);
+    const rest = ordered.filter((i) => i.id !== SHOWER_ID);
+    const meta = (i) => {
+      if (!i.active) return "Hidden";
+      const n = itemEvery(i);
+      return n === 1 ? `Daily · ${SLOT_LABEL[itemSlot(i)]}` : freqName(n);
+    };
+    const newName = h("input.ios-input", { type: "text", placeholder: "New item, e.g. Floss", "aria-label": "New item name",
+      onkeydown: (e) => { if (e.key === "Enter") addItem(); } });
+    async function addItem() {
+      const name = newName.value.trim();
+      if (!name) return;
+      const order = Math.max(...items.map((i) => i.order)) + 1;
+      await saveItem({ id: `custom_${Date.now()}`, name, points: POINTS.newItem, every: 1,
+        countsForFullRoutine: true, order, active: true, builtIn: false });
+    }
+    return [
+      nav("Settings", () => open("main")),
+      h("h1.ios-title", "Checklist"),
+      banner,
+      shower ? section(null, [row({ icon: ["🚿", "#007aff"], label: shower.name, sub: "Daily · keeps the streak", value: `+${shower.points}`, onclick: () => open("item", shower.id) })]) : null,
+      section("Items", rest.map((i) => row({ label: i.name, sub: meta(i), value: `+${i.points}`, dim: !i.active, onclick: () => open("item", i.id) }))),
+      section("Add an item", [h("div.ios-row", newName, h("button.ios-btn", { onclick: addItem }, "Add"))],
+        "Daily items count toward the full routine bonus. Items due every few days add their points when you do them."),
+    ];
   }
-  // One line per item; tap it to edit name, points, cadence, order and visibility.
-  const rows = ordered.map((item) => {
+
+  // ---------- One item ----------
+  function itemPage() {
     const isShower = item.id === SHOWER_ID;
+    const n = itemEvery(item);
+    const movable = ordered.filter((i) => i.id !== SHOWER_ID);
     const idx = movable.indexOf(item);
-    const open = editingItem === item.id;
-    const meta = [isShower ? "Drives the streak" : item.cadence === "daily" ? ({ am: "Morning", pm: "Night", any: "Daily" })[itemSlot(item)] : "Weekly",
-      !isShower && item.cadence === "daily" && item.countsForFullRoutine ? "full routine" : null,
-      `+${item.points}`, item.active ? null : "hidden"].filter(Boolean).join(" · ");
-    const head = h("button.item-head", { "aria-expanded": String(open), onclick: () => { editingItem = open ? null : item.id; ctx.refresh(); } },
-      h("span.grow", h("span.name-l", item.name), h("span.small.muted.block", meta)), h("span.muted", open ? "▴" : "▾"));
-    if (!open) return h("div.item-row" + (item.active ? "" : ".hidden-item"), head);
-    const cadence = h("select", {
-      "aria-label": "Cadence",
-      onchange: (e) => saveItem({ ...item, cadence: e.target.value, countsForFullRoutine: e.target.value === "daily" && item.countsForFullRoutine }),
-    }, h("option", { value: "daily" }, "Daily"), h("option", { value: "weekly" }, "Weekly"));
-    cadence.value = item.cadence;
-    const slot = h("select", { "aria-label": "When", style: "width:auto", onchange: (e) => saveItem({ ...item, slot: e.target.value }) },
-      h("option", { value: "am" }, "🌅 Morning"), h("option", { value: "pm" }, "🌙 Night"), h("option", { value: "any" }, "Anytime"));
-    slot.value = itemSlot(item);
-    return h("div.item-row.editing" + (item.active ? "" : ".hidden-item"),
-      head,
-      h("div.row",
-        h("input.grow.name", { type: "text", value: item.name, "aria-label": "Item name",
-          onchange: (e) => e.target.value.trim() && saveItem({ ...item, name: e.target.value.trim() }) }),
-        h("input.num", { type: "number", inputmode: "numeric", min: "0", value: String(item.points), "aria-label": "Points",
-          onchange: (e) => saveItem({ ...item, points: Math.max(0, parseInt(e.target.value, 10) || 0) }) })),
-      isShower
-        ? h("div.small.muted", { style: "margin-top:6px" }, "Built in. Drives the streak. Can't be hidden.")
-        : [h("div.row",
-            cadence,
-            item.cadence === "daily" ? slot : null,
-            item.cadence === "daily"
-              ? h("label.row.small", h("input", { type: "checkbox", checked: item.countsForFullRoutine,
-                  onchange: (e) => saveItem({ ...item, countsForFullRoutine: e.target.checked }) }), "Full routine")
-              : h("span.small.muted", "Once in 7 days")),
-          h("div.row",
-            h("button.icon-btn", { "aria-label": "Move up", disabled: idx <= 0, onclick: () => move(item, -1) }, "↑"),
-            h("button.icon-btn", { "aria-label": "Move down", disabled: idx >= movable.length - 1, onclick: () => move(item, 1) }, "↓"),
-            h("span.grow"),
-            h("button.secondary", { onclick: () => saveItem({ ...item, active: !item.active }) }, item.active ? "Hide" : "Show"))]);
-  });
-  const newName = h("input.grow", { type: "text", placeholder: "New item, e.g. Floss", "aria-label": "New item name" });
-  async function addItem() {
-    const name = newName.value.trim();
-    if (!name) return;
-    const order = Math.max(...items.map((i) => i.order)) + 1;
-    await saveItem({ id: `custom_${Date.now()}`, name, points: POINTS.newItem, cadence: "daily",
-      countsForFullRoutine: true, order, active: true, builtIn: false });
+    async function move(dir) {
+      const other = movable[idx + dir];
+      if (!other) return;
+      await put("items", { ...item, order: other.order });
+      await put("items", { ...other, order: item.order });
+      await refresh();
+    }
+    const setEvery = (v) => { const { cadence, ...rest } = item; customOpen = false; saveItem({ ...rest, every: v }); };
+    const custom = !FREQS.includes(n);
+    const customInput = h("input.ios-input.ios-num", { type: "number", inputmode: "numeric", min: "1", max: "365",
+      value: String(n), "aria-label": "Every how many days",
+      onchange: (e) => setEvery(Math.min(365, Math.max(1, parseInt(e.target.value, 10) || 1))) });
+
+    return [
+      nav("Checklist", () => open("checklist")),
+      h("h1.ios-title", item.name),
+      banner,
+      section(null, [
+        h("label.ios-row", h("span.ios-label", "Name"),
+          h("input.ios-input.ios-right", { type: "text", value: item.name, "aria-label": "Item name",
+            // Keep the slot: it's guessed from the name until it's set.
+            onchange: (e) => e.target.value.trim() && saveItem({ ...item, slot: itemSlot(item), name: e.target.value.trim() }) })),
+        h("label.ios-row", h("span.ios-label", "Points"),
+          h("input.ios-input.ios-num", { type: "number", inputmode: "numeric", min: "0", value: String(item.points), "aria-label": "Points",
+            onchange: (e) => saveItem({ ...item, points: Math.max(0, parseInt(e.target.value, 10) || 0) }) })),
+      ], isShower ? "Built in. The shower keeps your streak, so it's daily and can't be hidden." : null),
+      isShower ? null : [
+        section("How often", [
+          FREQS.map((f) => row({ label: freqName(f), check: n === f && !customOpen, onclick: () => setEvery(f) })),
+          row({ label: "Custom", value: custom ? `Every ${n} days` : null, check: custom || customOpen,
+            onclick: () => { customOpen = true; refresh(); } }),
+          custom || customOpen ? h("label.ios-row", h("span.ios-label", "Every"), customInput, h("span.ios-value", "days")) : null,
+        ], n === 1 ? "Daily items can count toward the full routine." : `Due again ${n} days after you last did it.`),
+        n === 1 ? section("When", [
+          ...[["am", "🌅 Morning"], ["pm", "🌙 Night"], ["any", "Anytime"]].map(([v, label]) =>
+            row({ label, check: itemSlot(item) === v, onclick: () => saveItem({ ...item, slot: v }) })),
+          row({ label: "Counts toward full routine", right: toggle(!!item.countsForFullRoutine, (v) => saveItem({ ...item, countsForFullRoutine: v }), "Counts toward full routine") }),
+        ]) : null,
+        section("Order", [
+          row({ label: "Move up", action: true, onclick: idx > 0 ? () => move(-1) : null, dim: idx <= 0 }),
+          row({ label: "Move down", action: true, onclick: idx < movable.length - 1 ? () => move(1) : null, dim: idx >= movable.length - 1 }),
+        ]),
+        section(null, [row({ label: item.active ? "Hide item" : "Show item", action: true, danger: item.active,
+          onclick: () => saveItem({ ...item, active: !item.active }) })],
+          item.active ? "Hidden items leave the checklist. Their history stays." : null),
+      ],
+    ];
+  }
+
+  // ---------- Appearance ----------
+  function look() {
+    const t = settings.theme || "auto";
+    return [
+      nav("Settings", () => open("main")),
+      h("h1.ios-title", "Appearance"),
+      section(null, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, label]) =>
+        row({ label, check: t === v, onclick: () => saveSetting("theme", v) })),
+        "Light is bright blue, Dark is deep blue. Auto follows your phone."),
+    ];
+  }
+
+  // ---------- Rules ----------
+  const timeRow = (label, key) => h("label.ios-row", h("span.ios-label", label),
+    h("input.ios-input.ios-time", { type: "time", value: settings[key], onchange: (e) => e.target.value && saveSetting(key, e.target.value) }));
+  const numRow = (label, key, min, max) => h("label.ios-row", h("span.ios-label", label),
+    h("input.ios-input.ios-num", { type: "number", inputmode: "numeric", min: String(min), max: String(max), value: String(settings[key]),
+      onchange: (e) => saveSetting(key, Math.min(max, Math.max(min, parseInt(e.target.value, 10) || min))) }));
+  function rules() {
+    return [
+      nav("Settings", () => open("main")),
+      h("h1.ios-title", "Rules"),
+      section("Morning bonus", [timeRow("Starts", "morningStart"), timeRow("Ends", "morningEnd")]),
+      section("Streak", [timeRow("At-risk alert from", "riskTime"), numRow("Max shields", "maxShields", 1, 10)]),
+      section("Editing", [numRow("Editable past days", "editWindowDays", 0, 7)],
+        "Every change recomputes all points, streaks, shields and badges from your log."),
+    ];
+  }
+
+  // ---------- Reminder ----------
+  function reminder() {
+    return [
+      nav("Settings", () => open("main")),
+      h("h1.ios-title", "Daily reminder"),
+      section(null, [timeRow("Reminder", "reminderTime"), timeRow("Last call", "lastCallTime")]),
+      section("Set it up once in Shortcuts", [h("div.ios-row.ios-text",
+        h("ol.steps",
+          h("li", "Open Shortcuts, go to Automation, tap New Automation."),
+          h("li", `Choose Time of Day, set ${fmt12(settings.reminderTime)}, repeat Daily, choose Run Immediately.`),
+          h("li", "Add the action Show Notification with text like “Routine time. Keep the streak alive.”"),
+          h("li", `Optional: a second automation at ${fmt12(settings.lastCallTime)}: “Last call. Your day ends at midnight.”`)))],
+        "Shortcuts can't see this app's data, so the reminder fires every day, done or not. Don't add an Open URL step: links open in Safari, which has separate storage from the home screen app."),
+    ];
   }
 
   // ---------- Backup ----------
-  const fileInput = h("input", {
-    type: "file", accept: "application/json,.json", hidden: true,
-    onchange: async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      let obj;
-      try { obj = JSON.parse(await file.text()); } catch { obj = null; }
-      const check = validateBackup(obj);
-      if (!check.ok) { message = check.error; pendingImport = null; }
-      else { pendingImport = { obj, summary: check.summary }; message = ""; }
+  function backup() {
+    const fileInput = h("input", {
+      type: "file", accept: "application/json,.json", hidden: true,
+      onchange: async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        let obj;
+        try { obj = JSON.parse(await file.text()); } catch { obj = null; }
+        const check = validateBackup(obj);
+        if (!check.ok) { message = check.error; pendingImport = null; }
+        else { pendingImport = { obj, summary: check.summary }; message = ""; }
+        refresh();
+      },
+    });
+    async function doExport() {
+      try {
+        const ok = await exportBackup(settings.includePhotosInBackup);
+        message = ok ? "Backup exported." : "";
+      } catch (err) { message = "Export failed: " + err.message; }
       refresh();
-    },
-  });
-  async function doExport() {
-    try {
-      const ok = await exportBackup(settings.includePhotosInBackup);
-      message = ok ? "Backup exported." : "";
-    } catch (err) { message = "Export failed: " + err.message; }
-    refresh();
-  }
-  async function doImport(mode) {
-    if (mode === "replace" && !confirm("Replace all data on this phone with the backup?")) return;
-    try {
-      await importBackup(pendingImport.obj, mode);
-      message = mode === "replace" ? "Backup restored." : "Backup merged.";
-    } catch (err) { message = "Import failed: " + err.message; }
-    pendingImport = null;
-    refresh();
-  }
-  let importCard = null;
-  if (pendingImport) {
-    const s = pendingImport.summary;
-    importCard = h("div.card.stack",
-      h("b", "Backup found"),
-      h("div.small", `Exported ${s.exportedAt ? new Date(s.exportedAt).toLocaleString() : "unknown"}`),
-      h("div.small.muted", `${s.days} days (${s.firstDay ? fmtDate(s.firstDay) + " – " + fmtDate(s.lastDay) : "none"}), ${s.showers} routines, ${s.items} checklist items, ${s.skinChecks} skin check-ins (${s.photos} photos), ${s.gear} gear, ${s.badges} badges.`),
-      h("div.row",
-        h("button.danger.grow", { onclick: () => doImport("replace") }, "Replace all"),
-        h("button.grow", { onclick: () => doImport("merge") }, "Merge")),
-      h("div.small.muted", "Merge keeps the newer entry for each day."),
-      h("button.ghost", { onclick: () => { pendingImport = null; refresh(); } }, "Cancel"));
+    }
+    async function doImport(mode) {
+      if (mode === "replace" && !confirm("Replace all data on this phone with the backup?")) return;
+      try {
+        await importBackup(pendingImport.obj, mode);
+        message = mode === "replace" ? "Backup restored." : "Backup merged.";
+      } catch (err) { message = "Import failed: " + err.message; }
+      pendingImport = null;
+      refresh();
+    }
+    const s = pendingImport?.summary;
+    return [
+      nav("Settings", () => open("main")),
+      h("h1.ios-title", "Backup"),
+      banner,
+      section(null, [
+        row({ label: "Last export", value: settings.lastExportAt ? new Date(settings.lastExportAt).toLocaleDateString() : "Never" }),
+        row({ label: "Include skin photos", right: toggle(!!settings.includePhotosInBackup, (v) => saveSetting("includePhotosInBackup", v), "Include skin photos") }),
+      ], "iOS can clear website data, so export now and then and keep the file in Files or iCloud."),
+      section(null, [
+        row({ label: "Export backup", action: true, onclick: doExport }),
+        row({ label: "Import backup", action: true, onclick: () => fileInput.click() }),
+      ]),
+      fileInput,
+      s ? section("Backup found", [
+        h("div.ios-row.ios-text", h("span.ios-label",
+          `Exported ${s.exportedAt ? new Date(s.exportedAt).toLocaleString() : "at an unknown time"}`,
+          h("span.ios-sub", `${s.days} days (${s.firstDay ? fmtDate(s.firstDay) + " – " + fmtDate(s.lastDay) : "none"}), ${s.showers} showers, ${s.items} checklist items, ${s.skinChecks} skin check-ins (${s.photos} photos), ${s.gear} gear, ${s.badges} badges.`))),
+        row({ label: "Replace all", action: true, danger: true, onclick: () => doImport("replace") }),
+        row({ label: "Merge", action: true, onclick: () => doImport("merge") }),
+        row({ label: "Cancel", action: true, onclick: () => { pendingImport = null; refresh(); } }),
+      ], "Merge keeps the newer entry for each day.") : null,
+    ];
   }
 
-  // Ask GitHub Pages for a newer version right now.
+  // ---------- About ----------
   async function checkUpdate() {
     const reg = state.swReg || (await navigator.serviceWorker?.getRegistration());
     if (!reg) { updateMsg = "Updates need the installed app (HTTPS)."; return refresh(); }
@@ -141,6 +291,19 @@ export function render(root, ctx) {
     if (waiting) { updateMsg = "Update found. Reloading…"; refresh(); waiting.postMessage("SKIP_WAITING"); }
     else { updateMsg = "You're on the latest version."; refresh(); }
   }
+  function about() {
+    return [
+      nav("Settings", () => open("main")),
+      h("h1.ios-title", "About"),
+      section(null, [
+        row({ label: "Name", value: APP_NAME }),
+        h("div.ios-row", h("span.ios-label", "Version"), h("span.ios-value", { id: "app-version" }, "…")),
+        row({ label: "Check for updates", action: true, onclick: checkUpdate }),
+      ], updateMsg || null),
+      section(null, [h("a.ios-row", { href: "tests.html" }, h("span.ios-label", "Scoring tests"), h("span.ios-chev", "›"))],
+        "Your data stays on this phone, in the app's own storage."),
+    ];
+  }
 
   async function doReset() {
     if (!confirm("Delete every routine, check-in, photo and badge on this phone?")) return;
@@ -150,81 +313,15 @@ export function render(root, ctx) {
     await setSetting("firstRunAt", new Date().toISOString());
     message = "All data reset.";
     state.selectedDate = state.today;
+    page = "main";
     refresh();
   }
 
-  const timeField = (label, key) => h("label.toggle", h("span", label),
-    h("input", { type: "time", value: settings[key], style: "width:auto", onchange: (e) => e.target.value && saveSetting(key, e.target.value) }));
-  const numField = (label, key, min, max) => h("label.toggle", h("span", label),
-    h("input", { type: "number", inputmode: "numeric", min: String(min), max: String(max), value: String(settings[key]), style: "width:80px",
-      onchange: (e) => saveSetting(key, Math.min(max, Math.max(min, parseInt(e.target.value, 10) || min))) }));
+  const pages = { main, checklist, item: itemPage, look, rules, reminder, backup, about };
+  root.append(...pages[page]().flat().filter(Boolean));
 
-  root.append(...[
-    ctx.back ? h("button.ghost.back", { onclick: ctx.back }, "‹ Back") : null,
-    h("h1", "Settings"),
-    message ? h("div.banner", h("span.grow", message), h("button.ghost", { "aria-label": "Dismiss", onclick: () => { message = ""; refresh(); } }, "✕")) : null,
-
-    h("h2", "Look"),
-    h("div.card",
-      h("div.seg", { role: "group", "aria-label": "Theme" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, label]) =>
-        h("button", { "aria-pressed": String((settings.theme || "auto") === v), onclick: () => saveSetting("theme", v) }, label))),
-      h("p.small.muted", { style: "margin:6px 0 0" }, "Light is bright blue, Dark is deep blue. Auto follows your phone."),
-      h("label.row.small", { style: "margin-top:10px" },
-        h("input", { type: "checkbox", checked: !!settings.showUpcoming, onchange: (e) => saveSetting("showUpcoming", e.target.checked) }),
-        "Show upcoming rewards on the calendar (off keeps them a surprise)")),
-
-    h("h2", "Checklist"),
-    h("div.card", rows, h("div.row", { style: "margin-top:10px" }, newName, h("button", { onclick: addItem }, "Add"))),
-
-    h("h2", "Rules"),
-    h("div.card",
-      timeField("Morning bonus starts", "morningStart"),
-      timeField("Morning bonus ends", "morningEnd"),
-      timeField("Streak-at-risk alert from", "riskTime"),
-      numField("Editable past days", "editWindowDays", 0, 7),
-      numField("Max shields", "maxShields", 1, 10),
-      h("p.small.muted", "Every change recomputes all points, streaks, shields and badges from your log.")),
-
-    h("h2", "Daily reminder"),
-    h("div.card",
-      timeField("Reminder time", "reminderTime"),
-      timeField("Last call", "lastCallTime"),
-      h("p.small", "Set it up once in the Shortcuts app:"),
-      h("ol.steps",
-        h("li", "Open Shortcuts, go to Automation, tap New Automation."),
-        h("li", `Choose Time of Day, set ${fmt12(settings.reminderTime)}, repeat Daily, choose Run Immediately.`),
-        h("li", "Add the action Show Notification with text like “Routine time. Keep the streak alive.”"),
-        h("li", `Optional: a second automation at ${fmt12(settings.lastCallTime)}: “Last call. Your day ends at midnight.”`)),
-      h("p.small.muted", "Shortcuts can't see this app's data, so the reminder fires every day, done or not. Don't add an Open URL step: links open in Safari, which has separate storage from the home screen app.")),
-
-    h("h2", "Backup"),
-    h("div.card.stack",
-      h("div.small.muted", settings.lastExportAt ? `Last export: ${new Date(settings.lastExportAt).toLocaleDateString()}` : "Never exported. iOS can clear website data, so export now and then."),
-      h("label.toggle", h("span", "Include skin photos"),
-        h("input", { type: "checkbox", checked: settings.includePhotosInBackup, onchange: (e) => saveSetting("includePhotosInBackup", e.target.checked) })),
-      h("button", { onclick: doExport }, "Export backup"),
-      fileInput,
-      h("button.secondary", { onclick: () => fileInput.click() }, "Import backup")),
-    importCard,
-
-    h("h2", "Privacy"),
-    h("div.card",
-      h("label.toggle", h("span", "Product lookup for scanned barcodes"),
-        h("input", { type: "checkbox", checked: settings.productLookup, onchange: (e) => saveSetting("productLookup", e.target.checked) })),
-      h("p.small.muted", "When on, scanning a barcode sends only that number to Open Beauty Facts (a free product database) to fill in the name and brand. Nothing else ever leaves this phone.")),
-
-    h("h2", "Danger zone"),
-    h("div.card", h("button.danger", { style: "width:100%", onclick: doReset }, "Reset all data")),
-
-    h("div.card.stack",
-      h("div.row", h("span.grow.small", "App version"), h("b.small", { id: "app-version" }, "…")),
-      h("button.secondary", { onclick: checkUpdate }, "Check for updates"),
-      updateMsg ? h("div.small.muted", updateMsg) : null),
-    h("p.small.muted.center", `${APP_NAME} · data stays on this phone · `, h("a", { href: "tests.html" }, "scoring tests")),
-  ].filter(Boolean));
-
-  // Show the active version from the offline cache name, e.g. "1.4.1".
-  if (window.caches) caches.keys().then((keys) => {
+  // The active version, from the offline cache name, e.g. "1.8.0".
+  if (page === "about" && window.caches) caches.keys().then((keys) => {
     const v = keys.filter((k) => k.startsWith("shower-tracker-")).sort().pop();
     const el = document.getElementById("app-version");
     if (el) el.textContent = v ? v.replace("shower-tracker-", "") : "not installed";

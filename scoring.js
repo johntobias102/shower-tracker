@@ -74,7 +74,7 @@ export function levelFor(points) {
 export function computeAll({ items, days, skinChecks = [], settings = {}, gear = [], events = EVENTS, today }) {
   settings = { ...DEFAULT_SETTINGS, ...settings };
   const itemById = Object.fromEntries(items.map((i) => [i.id, i]));
-  const routineItems = items.filter((i) => i.active && i.cadence === "daily" && i.countsForFullRoutine);
+  const routineItems = items.filter((i) => i.active && isDaily(i) && i.countsForFullRoutine);
 
   const dayResults = {};
   const badgeDates = {};
@@ -318,13 +318,34 @@ export function twistMet(tw, { key, showers, done, fullRoutine, skinDates, setti
   }
 }
 
-// Is a weekly item done on any of the 7 days ending on `key`?
-export function weeklyDoneOn(days, itemId, key) {
-  for (let i = 0; i < 7; i++) {
+// ---------- How often an item is due ----------
+// item.every is in days. Items saved before 1.8 carry cadence "daily" or "weekly".
+export const itemEvery = (item) => Math.max(1, Math.round(item.every || (item.cadence === "weekly" ? 7 : 1)));
+export const isDaily = (item) => itemEvery(item) === 1;
+export function everyLabel(n) {
+  if (n === 1) return "Daily";
+  if (n === 2) return "Every other day";
+  if (n === 7) return "Weekly";
+  if (n % 7 === 0) return `Every ${n / 7} weeks`;
+  return `Every ${n} days`;
+}
+
+// The last day on or before `key` (looking back up to `within` days) the item was done.
+export function lastDoneOn(days, itemId, key, within = 60) {
+  for (let i = 0; i < within; i++) {
     const k = addDays(key, -i);
     if ((days[k]?.entries || []).some((e) => e.itemId === itemId)) return k;
   }
   return null;
+}
+
+// For an every-N item on `key`: { last, next, due }. Due when it was never done,
+// or its last time was N or more days before `key`.
+export function dueInfo(days, item, key) {
+  const n = itemEvery(item);
+  const last = lastDoneOn(days, item.id, key);
+  const next = last ? addDays(last, n) : null;
+  return { every: n, last, next, due: !last || (last !== key && next <= key) };
 }
 
 // ---------- Spending on gear ----------

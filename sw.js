@@ -1,7 +1,7 @@
 // sw.js — caches every app file so the app works offline.
 // Set VERSION on every deploy (rules in README → Versions); the page then shows
 // "Update ready, tap to reload". The cache prefix stays "shower-tracker-".
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 const CACHE = "shower-tracker-" + VERSION;
 
 const FILES = [
@@ -29,7 +29,6 @@ const FILES = [
   "views/day.js",
   "views/log.js",
   "views/inbox.js",
-  "views/feedback.js",
   "manifest.webmanifest",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",

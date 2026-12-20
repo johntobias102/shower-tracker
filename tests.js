@@ -1,6 +1,6 @@
 // tests.js — scoring test cases. Run in the browser via tests.html,
 // or with Node: node tests-node.mjs
-import { computeAll, addDays, levelFor, gearItems, itemSlot, spendByItem, runOutDate } from "./scoring.js";
+import { computeAll, addDays, levelFor, gearItems, itemSlot, spendByItem, runOutDate, itemEvery, dueInfo, everyLabel } from "./scoring.js";
 import { DEFAULT_ITEMS, DEFAULT_SETTINGS } from "./config.js";
 
 // The worked example in the brief predates the night mouthwash, so tests use the original list.
@@ -103,7 +103,7 @@ test("'It was earlier' time decides the morning bonus", () => {
   days[MON].entries[0].actualTime = new Date(2026, 11, 14, 8, 30).toISOString();
   eq(run(days, MON).dayResults[MON].points, 50 + 25 + 1, "points");
 });
-test("Weekly items don't block the full routine", () => {
+test("Every-few-days items don't block the full routine", () => {
   const r = run(log(MON, [[["shower"], ["teeth_am"], ["teeth_pm"], ["mouthwash"], ["face"]]]), MON);
   eq(r.dayResults[MON].fullRoutine, true, "full routine");
 });
@@ -320,4 +320,18 @@ test("Gear: used-with guesses, per-item spend split, uses on any item, run-out d
   eq(runOutDate({ purchases: [{ date: "2026-12-01" }], stock: 1 }, 30), "2027-01-30", "run-out with a spare");
   const days = { [MON]: { date: MON, entries: [{ ...e("teeth_am", MON, "08:00"), gear: ["p"] }, { ...e("teeth_pm", MON), gear: ["p"] }, e("shower", MON)] } };
   eq(run(days, MON).gearUse.p, 2, "two uses in a day");
+});
+
+test("Frequency: every N days, old daily/weekly items, due dates", () => {
+  eq([itemEvery({ every: 4 }), itemEvery({ cadence: "weekly" }), itemEvery({ cadence: "daily" }), itemEvery({})], [4, 7, 1, 1], "every");
+  eq([everyLabel(1), everyLabel(2), everyLabel(4), everyLabel(7), everyLabel(14)], ["Daily", "Every other day", "Every 4 days", "Weekly", "Every 2 weeks"], "labels");
+  const shave = { id: "shave", every: 4 };
+  const days = log(MON, [[["shave"]]]);
+  eq(dueInfo(days, shave, MON), { every: 4, last: MON, next: addDays(MON, 4), due: false }, "done today");
+  eq(dueInfo(days, shave, addDays(MON, 3)).due, false, "day 3 not due");
+  eq(dueInfo(days, shave, addDays(MON, 4)).due, true, "day 4 due");
+  eq(dueInfo({}, shave, MON).due, true, "never done");
+  const its = items.map((i) => (i.id === "face" ? { ...i, every: 2 } : i));
+  const r = computeAll({ items: its, days: log(MON, [[["shower"], ["teeth_am"], ["teeth_pm"], ["mouthwash"]]]), settings, today: MON });
+  eq(r.dayResults[MON].fullRoutine, true, "an every-2 item leaves the full routine");
 });
