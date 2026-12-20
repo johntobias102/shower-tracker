@@ -77,6 +77,7 @@ export function render(root, ctx) {
   }
 
   root.append(...[
+    ctx.back ? h("button.ghost.back", { onclick: ctx.back }, "‹ Back") : null,
     h("h1", "Skin"),
     h("p.muted.small", last
       ? (daysSince >= 7 ? `Last check-in ${daysSince} days ago. Time for this week's.` : `Last check-in ${daysSince === 0 ? "today" : daysSince + " days ago"}. Next one in ${7 - daysSince} days.`)

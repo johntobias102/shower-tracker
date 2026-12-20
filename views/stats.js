@@ -1,13 +1,15 @@
-// views/stats.js — Week / Month / Year stats: tiles, calendar, trend chart,
-// your shower rhythm (time of day and gap between showers), ratings, and share cards.
+// views/stats.js — your profile: level, showering since, tiles with trends
+// against the previous period, calendar, points trend, rhythm (time, rating,
+// gap), tags, month shelves, top badges and share cards.
 
-import { SHOWER_ID, TAGS, BADGES } from "../config.js";
-import { addDays, dateKey, isMorning, parseKey, showerTime } from "../scoring.js";
+import { SHOWER_ID, TAGS, BADGES, EVENTS } from "../config.js";
+import { addDays, dateKey, isMorning, parseKey, showerTime, spending } from "../scoring.js";
 import { shareCard } from "../share.js";
-import { h, fmtNum, fmtDate } from "../ui.js";
+import { h, fmtNum, fmtDate, fmtMoney } from "../ui.js";
 
 let range = "month"; // week | month | year
 let offset = 0;      // 0 = current period, -1 = previous, ...
+let rhythmMode = "time"; // time | rating | gap
 
 const svgBox = (inner, W, H, label) => {
   const d = h("div");
@@ -28,7 +30,8 @@ function bars(items, { W = 320, H = 130, fmt = (v) => v || "" } = {}) {
 }
 
 // The period being shown: { start, end, title }.
-function period(today) {
+function period(today, off = offset) {
+  const offset = off;
   const base = parseKey(today);
   if (range === "week") {
     const start = addDays(today, -((base.getDay() + 6) % 7) + 7 * offset);
@@ -49,7 +52,8 @@ function summarize(state, start, end) {
   const { days, settings, gear } = state.data;
   const { result, today } = state;
   const s = { elapsed: 0, showers: 0, showerDays: 0, points: 0, rated: 0, ratingSum: 0,
-    am: 0, pm: 0, hours: new Array(24).fill(0), times: [], tags: {}, gear: {}, longest: 0, perDay: [] };
+    am: 0, pm: 0, hours: new Array(24).fill(0), times: [], tags: {}, gear: {}, longest: 0, perDay: [],
+    minutes: [], cold: 0, hot: 0, ratings: [0, 0, 0, 0, 0] };
   // Days before you started tracking don't count against you.
   const firstDay = Object.keys(days).sort()[0] || today;
   for (let k = start; k <= end; k = addDays(k, 1)) {
@@ -70,13 +74,18 @@ function summarize(state, start, end) {
       if (isMorning(e, settings)) s.am++; else s.pm++;
       (e.tags || []).forEach((tg) => { s.tags[tg] = (s.tags[tg] || 0) + 1; });
       (e.gear || []).forEach((g) => { s.gear[g] = (s.gear[g] || 0) + 1; });
+      if (e.minutes) s.minutes.push(e.minutes);
+      if (e.temp === "cold") s.cold++;
+      if (e.temp === "hot") s.hot++;
     }
     const rating = Math.max(0, ...showers.map((e) => e.rating || 0));
-    if (rating) { s.rated++; s.ratingSum += rating; }
+    if (rating) { s.rated++; s.ratingSum += rating; s.ratings[rating - 1]++; }
   }
   s.times.sort((a, b) => a - b);
   const gaps = s.times.slice(1).map((t, i) => (t - s.times[i]) / 3600e3);
   s.avgGap = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null;
+  s.gaps = gaps;
+  s.avgMin = s.minutes.length ? s.minutes.reduce((a, b) => a + b, 0) / s.minutes.length : null;
   s.peakHour = s.showers ? s.hours.indexOf(Math.max(...s.hours)) : null;
   const top = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1])[0];
   const tg = top(s.gear);
@@ -103,15 +112,30 @@ export function render(root, ctx) {
     h("b", p.title),
     h("button.icon-btn", { onclick: () => { offset++; redraw(); }, "aria-label": "Next", disabled: offset >= 0 }, "›"));
 
-  // ---- Tiles ----
-  const tile = (v, label) => h("div.tile", h("b", v), h("span", label));
+  // ---- Tiles, each with a trend against the previous period ----
+  const prevP = period(today, offset - 1);
+  const ps = summarize(state, prevP.start, prevP.end);
+  const perWeek = (x) => (x.elapsed ? (x.showers / x.elapsed) * 7 : 0);
+  const avgR = (x) => (x.rated ? x.ratingSum / x.rated : null);
+  const trend = (now, before, { better = "up", digits = 1, unit = "" } = {}) => {
+    if (now === null || before === null || !ps.elapsed) return null;
+    const d = now - before;
+    if (Math.abs(d) < Math.pow(10, -digits) / 2) return h("em.flat", "same as last " + range);
+    const good = (d > 0) === (better === "up");
+    return h("em" + (good ? ".up" : ".down"), `${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(digits)}${unit}`);
+  };
+  const sp = spending(state.data.gear, result.gearUse, result.totalShowers, today);
+  const usedGear = Object.keys(s.gear).length;
+  const tile = (v, label, tr) => h("div.tile", h("b", v), h("span", label), tr || null);
   const tiles = h("div.tiles",
-    tile(s.showers, "Showers"),
-    tile(s.elapsed ? (s.showers / s.elapsed).toFixed(2) : "0", "Showers per day"),
-    tile(`${s.showerDays}/${s.elapsed}`, "Shower days"),
-    tile(s.rated ? `${(s.ratingSum / s.rated).toFixed(1)} ★` : "—", "Average rating"),
-    tile(fmtNum(s.points), "Points"),
-    tile(s.longest, "Best streak in this period"));
+    tile(s.showers, `Showers · ${s.showerDays}/${s.elapsed} days`, trend(s.showers, ps.showers, { digits: 0 })),
+    tile(perWeek(s).toFixed(1), "Showers per week", trend(perWeek(s), perWeek(ps))),
+    tile(avgR(s) ? `${avgR(s).toFixed(1)} ★` : "—", "Average rating", trend(avgR(s), avgR(ps))),
+    tile(s.avgMin ? `${Math.round(s.avgMin)} min` : "—", "Average length", trend(s.avgMin, ps.avgMin, { better: "down", digits: 0, unit: " min" })),
+    tile(s.peakHour !== null ? hourLabel(s.peakHour) : "—", "Usual time"),
+    tile(s.cold || s.hot ? `🥶 ${s.cold} · ♨️ ${s.hot}` : "—", "Cold vs hot"),
+    tile(usedGear, "Gear used"),
+    tile(sp.perShower ? fmtMoney(sp.perShower) : "—", "Gear cost per shower"));
 
   // ---- Calendar (week and month) or showers per month (year) ----
   const monthly = (field) => {
@@ -152,24 +176,54 @@ export function render(root, ctx) {
     }
   } else trendItems = monthly("points");
 
-  // ---- Rhythm: when you shower, and how long between showers ----
-  const rhythm = h("div.card",
-    h("b", "Your rhythm"),
-    s.showers
-      ? [h("p.small", { style: "margin:6px 0" },
-          `Usually around ${hourLabel(s.peakHour)}`,
-          s.avgGap ? ` · ${s.avgGap.toFixed(1)} hours between showers on average` : ""),
-         svgBox(bars(s.hours.map((v, i) => ({ label: ["12a", "", "", "", "", "", "6a", "", "", "", "", "", "12p", "", "", "", "", "", "6p"][i] || "", v })), { H: 110, fmt: () => "" }), 320, 110, "Showers by hour of day"),
-         h("div.split", h("div.am", { style: `width:${(s.am / s.showers) * 100}%` }), h("div.pm", { style: `width:${(s.pm / s.showers) * 100}%` })),
-         h("div.row.small.muted", h("span.grow", `🌅 Morning ${s.am}`), h("span", `🌙 Night ${s.pm}`))]
-      : h("p.small.muted", "No showers in this period yet."));
+  // ---- Rhythm: when you shower, how you rate it, and the gap between showers ----
+  const modeSeg = h("div.seg", [["time", "Time"], ["rating", "Rating"], ["gap", "Gap"]].map(([id, label]) =>
+    h("button", { "aria-pressed": String(rhythmMode === id), onclick: () => { rhythmMode = id; redraw(); } }, label)));
+  let rhythmBody;
+  if (!s.showers) rhythmBody = h("p.small.muted", "No showers in this period yet.");
+  else if (rhythmMode === "time") {
+    rhythmBody = [h("p.small", { style: "margin:6px 0" }, `Usually around ${hourLabel(s.peakHour)}`),
+      svgBox(bars(s.hours.map((v, i) => ({ label: ["12a", "", "", "", "", "", "6a", "", "", "", "", "", "12p", "", "", "", "", "", "6p"][i] || "", v })), { H: 110, fmt: () => "" }), 320, 110, "Showers by hour of day"),
+      h("div.split", h("div.am", { style: `width:${(s.am / s.showers) * 100}%` }), h("div.pm", { style: `width:${(s.pm / s.showers) * 100}%` })),
+      h("div.row.small.muted", h("span.grow", `🌅 Morning ${s.am}`), h("span", `🌙 Night ${s.pm}`))];
+  } else if (rhythmMode === "rating") {
+    rhythmBody = s.rated
+      ? [h("p.small", { style: "margin:6px 0" }, `${s.rated} rated · average ${avgR(s).toFixed(1)} ★`),
+         svgBox(bars(s.ratings.map((v, i) => ({ label: `${i + 1}★`, v }))), 320, 130, "Ratings")]
+      : h("p.small.muted", "Rate a shower in the How was it? sheet to see this.");
+  } else {
+    const buckets = [["< 20h", 0, 20], ["20–28h", 20, 28], ["28–48h", 28, 48], ["2–3 days", 48, 72], ["3+ days", 72, 1e9]];
+    rhythmBody = s.gaps.length
+      ? [h("p.small", { style: "margin:6px 0" }, `${s.avgGap.toFixed(1)} hours between showers on average`),
+         svgBox(bars(buckets.map(([label, lo, hi]) => ({ label, v: s.gaps.filter((g) => g >= lo && g < hi).length }))), 320, 130, "Gaps between showers")]
+      : h("p.small.muted", "Two showers in this period are needed for this.");
+  }
+  const rhythm = h("div.card", h("b", "Your rhythm"), modeSeg, rhythmBody);
+
+  // ---- Month shelves and top badges ----
+  const shelves = EVENTS.filter((ev) => result.events[ev.id]?.doors).reverse();
+  const shelfCard = shelves.length ? h("div.card",
+    h("b", "Shelves"),
+    h("ul.summary", shelves.map((ev) => {
+      const er = result.events[ev.id];
+      return h("li", h("span", { style: "font-size:22px" }, ev.emoji), h("span.grow", ev.name, h("span.small.muted.block",
+        ev.days.filter((d) => er.days[d.date]?.door).map((d) => d.reward).join(""))),
+        h("span.small.muted", `${er.doors}/${ev.days.length}`));
+    }))) : null;
+  const earnedList = BADGES.filter((b) => state.data.badges[b.id] || result.badgeDates[b.id]);
+  const tierRank = { legendary: 0, epic: 1, rare: 2, common: 3 };
+  const topBadges = h("button.card.top-badges", { onclick: () => ctx.go("badges") },
+    h("div.row", h("b.grow", "Top badges"), h("span.small.muted", `${earnedList.length} of ${BADGES.length} ›`)),
+    earnedList.length ? h("div", { style: "font-size:26px;margin-top:4px" },
+      [...earnedList].sort((a, b) => tierRank[a.tier] - tierRank[b.tier]).slice(0, 8).map((b) => b.emoji).join(" "))
+      : h("p.small.muted", "None yet."));
 
   // ---- Ratings and tags ----
   const tagList = Object.entries(s.tags).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const ratings = h("div.card",
     h("b", "Ratings and tags"),
     tagList.length
-      ? h("div.chips", tagList.map(([id, n]) => h("span.chip", `${TAGS.find((t) => t.id === id)?.label || id} × ${n}`)))
+      ? h("div.chips", tagList.map(([id, n]) => h("span.chip", `${[...TAGS, ...(state.data.settings.customTags || [])].find((t) => t.id === id)?.label || id} × ${n}`)))
       : h("p.small.muted", "Rate and tag a shower from its day to see your top tags here."),
     s.topGear ? h("p.small", { style: "margin:8px 0 0" }, `Most-used gear: ${s.topGear}`) : null);
 
@@ -191,12 +245,17 @@ export function render(root, ctx) {
     footer: `Level ${result.level.level} · ${result.level.name}`,
   }, `year-in-review-${year}.png`);
 
+  const firstDay = Object.keys(result.dayResults).sort()[0];
+  const lv = result.level;
+  const pct = Math.min(100, ((result.totalPoints - lv.min) / (lv.next - lv.min)) * 100);
   root.append(...[
-    h("h1", "Stats"),
-    h("div.kpis",
-      h("div.kpi", h("b", `🔥 ${result.currentStreak}`), h("span", "Current streak")),
-      h("div.kpi", h("b", result.longestStreak), h("span", "Longest streak")),
-      h("div.kpi", h("b", fmtNum(result.totalPoints)), h("span", "Lifetime points"))),
+    h("div.profile",
+      h("div.avatar", { "aria-hidden": "true" }, "🛁"),
+      h("div.grow",
+        h("b", `Level ${lv.level} · ${lv.name}`),
+        h("span.small.muted.block", firstDay ? `Showering since ${fmtDate(firstDay, { month: "short", day: "numeric", year: "numeric" })}` : "No showers yet"),
+        h("div.level-bar.thin", h("div", { style: `width:${pct}%` })),
+        h("span.small.muted.block", `🔥 ${result.currentStreak} now · best ${result.longestStreak} · ${fmtNum(result.totalPoints)} points`))),
     h("div.share-row",
       h("button.secondary", { onclick: shareStreak }, "📤 Share streak"),
       range === "year" ? h("button.secondary", { onclick: shareYear }, `📤 ${year} in review`) : null),
@@ -208,5 +267,7 @@ export function render(root, ctx) {
       svgBox(bars(trendItems, { fmt: (v) => fmtNum(v) }), 320, 130, "Points trend")),
     rhythm,
     ratings,
+    shelfCard,
+    topBadges,
   ].filter(Boolean));
 }

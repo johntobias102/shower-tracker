@@ -37,7 +37,8 @@ export const fmtNum = (n) => n.toLocaleString();
 export const fmtMoney = (n, short = false) =>
   n.toLocaleString(undefined, { style: "currency", currency: CURRENCY, maximumFractionDigits: short ? 0 : 2, minimumFractionDigits: short ? 0 : 2 });
 
-// ---------- Celebration cards: one at a time, the rest wait in line ----------
+// ---------- Toasts: badges and levels, one at a time, never blocking ----------
+// Everything shown here is also listed in the Inbox.
 const queue = [];
 let showing = false;
 
@@ -53,13 +54,11 @@ function showNext() {
   showing = true;
   let closed = false;
   const close = () => { if (!closed) { closed = true; clearTimeout(timer); showNext(); } };
-  const timer = setTimeout(close, 5000); // closes on its own so it never blocks the top of the screen
+  const timer = setTimeout(close, 2800);
   layer.replaceChildren(
-    h("div.celebrate", { role: "status" },
-      h("div.emoji", card.emoji),
-      h("h2", card.title),
-      h("p.muted", card.text),
-      h("button", { onclick: close }, "Nice"))
+    h("button.toast", { role: "status", onclick: close, "aria-label": `${card.title}. ${card.text}` },
+      h("span.emoji", { "aria-hidden": "true" }, card.emoji),
+      h("span.grow", h("b", card.title), h("small", card.text)))
   );
   layer.hidden = false;
 }

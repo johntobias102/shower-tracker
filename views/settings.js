@@ -8,6 +8,7 @@ import { h, fmtDate } from "../ui.js";
 let pendingImport = null; // { obj, summary } after a file is picked
 let message = "";         // one-line status after export or import
 let updateMsg = "";       // result of "Check for updates"
+let editingItem = null;   // checklist item open for editing
 
 const fmt12 = (hhmm) => {
   const [hh, mm] = hhmm.split(":").map(Number);
@@ -31,32 +32,42 @@ export function render(root, ctx) {
     await put("items", { ...other, order: item.order });
     await refresh();
   }
+  // One line per item; tap it to edit name, points, cadence, order and visibility.
   const rows = ordered.map((item) => {
     const isShower = item.id === SHOWER_ID;
     const idx = movable.indexOf(item);
+    const open = editingItem === item.id;
+    const meta = [isShower ? "Drives the streak" : item.cadence === "daily" ? "Daily" : "Weekly",
+      !isShower && item.cadence === "daily" && item.countsForFullRoutine ? "full routine" : null,
+      `+${item.points}`, item.active ? null : "hidden"].filter(Boolean).join(" · ");
+    const head = h("button.item-head", { "aria-expanded": String(open), onclick: () => { editingItem = open ? null : item.id; ctx.refresh(); } },
+      h("span.grow", h("span.name-l", item.name), h("span.small.muted.block", meta)), h("span.muted", open ? "▴" : "▾"));
+    if (!open) return h("div.item-row" + (item.active ? "" : ".hidden-item"), head);
     const cadence = h("select", {
       "aria-label": "Cadence",
       onchange: (e) => saveItem({ ...item, cadence: e.target.value, countsForFullRoutine: e.target.value === "daily" && item.countsForFullRoutine }),
     }, h("option", { value: "daily" }, "Daily"), h("option", { value: "weekly" }, "Weekly"));
     cadence.value = item.cadence;
-    return h("div.item-row" + (item.active ? "" : ".hidden-item"),
+    return h("div.item-row.editing" + (item.active ? "" : ".hidden-item"),
+      head,
       h("div.row",
-        isShower ? null : h("button.icon-btn", { "aria-label": "Move up", disabled: idx <= 0, onclick: () => move(item, -1) }, "↑"),
-        isShower ? null : h("button.icon-btn", { "aria-label": "Move down", disabled: idx >= movable.length - 1, onclick: () => move(item, 1) }, "↓"),
         h("input.grow.name", { type: "text", value: item.name, "aria-label": "Item name",
           onchange: (e) => e.target.value.trim() && saveItem({ ...item, name: e.target.value.trim() }) }),
         h("input.num", { type: "number", inputmode: "numeric", min: "0", value: String(item.points), "aria-label": "Points",
           onchange: (e) => saveItem({ ...item, points: Math.max(0, parseInt(e.target.value, 10) || 0) }) })),
       isShower
         ? h("div.small.muted", { style: "margin-top:6px" }, "Built in. Drives the streak. Can't be hidden.")
-        : h("div.row",
+        : [h("div.row",
             cadence,
             item.cadence === "daily"
               ? h("label.row.small", h("input", { type: "checkbox", checked: item.countsForFullRoutine,
                   onchange: (e) => saveItem({ ...item, countsForFullRoutine: e.target.checked }) }), "Full routine")
-              : h("span.small.muted", "Once in 7 days"),
+              : h("span.small.muted", "Once in 7 days")),
+          h("div.row",
+            h("button.icon-btn", { "aria-label": "Move up", disabled: idx <= 0, onclick: () => move(item, -1) }, "↑"),
+            h("button.icon-btn", { "aria-label": "Move down", disabled: idx >= movable.length - 1, onclick: () => move(item, 1) }, "↓"),
             h("span.grow"),
-            h("button.secondary", { onclick: () => saveItem({ ...item, active: !item.active }) }, item.active ? "Hide" : "Show")));
+            h("button.secondary", { onclick: () => saveItem({ ...item, active: !item.active }) }, item.active ? "Hide" : "Show"))]);
   });
   const newName = h("input.grow", { type: "text", placeholder: "New item, e.g. Floss", "aria-label": "New item name" });
   async function addItem() {

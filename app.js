@@ -11,9 +11,11 @@ import * as skin from "./views/skin.js";
 import * as settings from "./views/settings.js";
 import * as gear from "./views/gear.js";
 import * as day from "./views/day.js";
+import * as log from "./views/log.js";
+import * as inbox from "./views/inbox.js";
 
-const VIEWS = { today, stats, badges, skin, settings, gear, day };
-const TABS = ["today", "stats", "gear", "badges", "skin"]; // settings and day open from Today
+const VIEWS = { today, log, stats, badges, skin, settings, gear, day, inbox };
+const TABS = ["today", "log", "stats", "gear", "badges"]; // the rest open from these, with a Back button
 const view = document.getElementById("view");
 const tabbar = document.querySelector(".tabbar");
 
@@ -184,6 +186,11 @@ async function start() {
     await setSetting("firstRunAt", new Date().toISOString());
   }
   if (isStandalone() && !s.installSeen) await setSetting("installSeen", true);
+  // One time: the editable window's default went from 2 past days to 3.
+  if (!s.editWindowBumped) {
+    if (s.editWindowDays === 2) await setSetting("editWindowDays", 3);
+    await setSetting("editWindowBumped", true);
+  }
 
   state.tab = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "today";
   await refresh();

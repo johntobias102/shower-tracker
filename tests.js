@@ -283,3 +283,27 @@ test("Night mouthwash counts toward the full routine by default", () => {
   const r2 = computeAll({ items: DEFAULT_ITEMS, days: log(MON, [[["shower"], ["teeth_am"], ["teeth_pm"], ["mouthwash"], ["mouthwash_pm"], ["face"]]]), settings, today: MON, events: [] });
   eq(r2.dayResults[MON].fullRoutine, true, "all six");
 });
+test("Quick rinse holds the streak without growing it or earning shower points", () => {
+  const r = run(log(MON, [[["shower"]], [["shower"]], [["rinse"]], [["shower"]]]), addDays(MON, 3)).dayResults;
+  eq(r[addDays(MON, 2)].status, "rinsed", "status"); eq(r[addDays(MON, 2)].streak, 2, "held");
+  eq(r[addDays(MON, 2)].points, 0, "no points"); eq(r[addDays(MON, 3)].streak, 3, "continues");
+  eq(r[addDays(MON, 3)].shields, 1, "shield untouched");
+});
+test("Only one quick rinse counts per 7 days", () => {
+  const r = run(log(MON, [[["shower"]], [["rinse"]], [["shower"]], [["rinse"]]]), addDays(MON, 4)).dayResults;
+  eq(r[addDays(MON, 1)].status, "rinsed", "first"); eq(r[addDays(MON, 3)].status, "shielded", "second falls back to a shield");
+  const r2 = run(log(MON, [[["shower"]], [["rinse"]], ...showerDays(6), [["rinse"]]]), addDays(MON, 9)).dayResults;
+  eq(r2[addDays(MON, 8)].status, "rinsed", "a week later it counts again");
+});
+test("A rinse opens the door but never earns the star", () => {
+  const dec = EVENTS.find((x) => x.id === "doors-2026-12");
+  const r = run(log("2026-12-01", [[["shower"]], [["rinse"]]]), "2026-12-02", { events: [dec] });
+  eq(r.events[dec.id].days["2026-12-02"], { door: true, star: false }, "door only");
+});
+test("Mood, temperature, length and notes feed badges and progress", () => {
+  const days = log(MON, showerDays(10));
+  Object.values(days).forEach((d, i) => Object.assign(d.entries[0], { temp: "hot", minutes: 4, note: "n", mood: ["drained","meh","calm","great","frozen","fired","sick"][i % 7] }));
+  const r = run(days, addDays(MON, 9));
+  eq(!!r.badgeDates.steam_room && !!r.badgeDates.speedrun && !!r.badgeDates.diarist && !!r.badgeDates.mood_ring, true, "all four");
+  eq(r.progress.hundred, [10, 100], "progress");
+});

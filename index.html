@@ -25,17 +25,17 @@
 
   <!-- Bottom tab bar. data-tab matches a module in views/. -->
   <nav class="tabbar" aria-label="Sections">
-    <button data-tab="today"><span aria-hidden="true">🚿</span>Today</button>
+    <button data-tab="today"><span aria-hidden="true">🚿</span>Home</button>
+    <button data-tab="log"><span aria-hidden="true">📜</span>Log</button>
     <button data-tab="stats"><span aria-hidden="true">📊</span>Stats</button>
     <button data-tab="gear"><span aria-hidden="true">🧴</span>Gear</button>
     <button data-tab="badges"><span aria-hidden="true">🏅</span>Badges</button>
-    <button data-tab="skin"><span aria-hidden="true">🪞</span>Skin</button>
   </nav>
 
   <!-- Shown by app.js when a new version has been deployed. -->
   <button id="update-bar" class="update-bar" hidden>Update ready, tap to reload</button>
 
-  <!-- One celebration card at a time; app.js queues the rest. -->
+  <!-- One toast at a time; ui.js queues the rest. -->
   <div id="card-layer" class="card-layer" hidden></div>
 
   <script type="module" src="app.js"></script>

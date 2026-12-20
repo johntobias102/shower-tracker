@@ -2,7 +2,7 @@
 // from the raw day log, so edits and restored backups can never drift.
 // No DOM, no storage, no clock: "today" is passed in, which keeps it testable.
 
-import { POINTS, SHIELDS, SHOWER_ID, NIGHT_HOUR, LEVELS, LEVEL_STEP_AFTER_MAX, DEFAULT_SETTINGS, EVENTS } from "./config.js";
+import { POINTS, SHIELDS, SHOWER_ID, RINSE_ID, RINSE_EVERY, NIGHT_HOUR, LEVELS, LEVEL_STEP_AFTER_MAX, DEFAULT_SETTINGS, EVENTS } from "./config.js";
 
 // ---------- Dates (local calendar days) ----------
 
@@ -98,6 +98,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     dayResults, totalPoints: 0, currentStreak: 0, longestStreak: 0,
     shields: SHIELDS.start, badgeDates, level: levelFor(0),
     realRun: 0, badgeCounts: {}, levelHistory: [], events: eventResults, ratedCount: 0, ratingSum: 0, tagCounts: {}, gearUse: {}, gearLast: {},
+    rinseDates: [], shieldDates: [], progress: {}, totalShowers: 0, moodCounts: {}, tempCounts: {}, minutesList: [],
   };
   if (!keys.length) return result;
 
@@ -113,10 +114,16 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
   const levelHistory = [];
   const count = (id, key) => { badgeCounts[id] = (badgeCounts[id] || 0) + 1; earn(id, key); };
   const tagCounts = {}, gearUse = {}, gearLast = {};
+  const moodCounts = {}, tempCounts = {}, minutesList = [];
+  let coldCount = 0, shortCount = 0, noteCount = 0, lastRinse = null;
+  const rinseDates = [], shieldDates = [];
 
   for (let key = keys[0]; key <= today; key = addDays(key, 1)) {
     const entries = (days[key] && days[key].entries) || [];
     const showers = entries.filter((e) => e.itemId === SHOWER_ID);
+    const rinseLogged = !showers.length && entries.some((e) => e.itemId === RINSE_ID);
+    // A rinse only counts if none counted in the RINSE_EVERY days before it.
+    const rinsed = rinseLogged && started && (!lastRinse || addDays(lastRinse, RINSE_EVERY) <= key);
     const done = new Set(entries.map((e) => e.itemId));
     const breakdown = [];
     let points = 0, status = "none", broke = false;
@@ -128,7 +135,10 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
       status = "shower";
       streak += 1;
       realRun += 1;
-      if (realRun % SHIELDS.earnEvery === 0) shields = Math.min(settings.maxShields, shields + 1);
+      if (realRun % SHIELDS.earnEvery === 0) {
+        if (shields < settings.maxShields) shieldDates.push(key);
+        shields = Math.min(settings.maxShields, shields + 1);
+      }
       longest = Math.max(longest, streak);
 
       const morning = showers.some((e) => isMorning(e, settings));
@@ -151,7 +161,18 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
         gearLast[g] = key;
         if (gearUse[g] >= 30) earn("loyal", key);
       });
-      if ((tagCounts.cold_finish || 0) >= 10) earn("polar_bear", key);
+      // Mood, water temperature, length and note (optional, on the first shower).
+      const s0 = showers[0];
+      if (s0.mood) moodCounts[s0.mood] = (moodCounts[s0.mood] || 0) + 1;
+      if (s0.temp) tempCounts[s0.temp] = (tempCounts[s0.temp] || 0) + 1;
+      if (s0.minutes) { minutesList.push(s0.minutes); if (s0.minutes <= 5) shortCount += 1; }
+      if ((s0.note || "").trim()) noteCount += 1;
+      if (showers.some((e) => e.temp === "cold" || (e.tags || []).includes("cold_finish"))) coldCount += 1;
+      if (coldCount >= 10) earn("polar_bear", key);
+      if ((tempCounts.hot || 0) >= 10) earn("steam_room", key);
+      if (shortCount >= 10) earn("speedrun", key);
+      if (Object.keys(moodCounts).length >= 6) earn("mood_ring", key);
+      if (noteCount >= 10) earn("diarist", key);
       if ((tagCounts.singing || 0) >= 10) earn("concert_hall", key);
       if (ratedCount >= 30) earn("critic", key);
 
@@ -169,6 +190,12 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
       if (punctualRun >= 7) earn("punctual", key);
       if (times.some((t, i) => i > 0 && t - times[i - 1] <= 3 * 3600e3)) count("live_here", key);
       if (showers.some((e) => typeof e.secsToLog === "number" && e.secsToLog <= 10)) count("speed_logger", key);
+    } else if (rinsed) {
+      // ---- Quick rinse: door opens, streak held, no growth, no shower points ----
+      status = "rinsed";
+      lastRinse = key;
+      rinseDates.push(key);
+      if (streak > 0) earn("rinse_saver", key);
     } else if (key === today) {
       status = "pending"; // today is never missed while it is still today
     } else if (started) {
@@ -196,8 +223,8 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     let event = null;
     if (eventDay[key]) {
       const { ev, d } = eventDay[key];
-      const door = showers.length > 0;
-      const star = door && twistMet(d.twist, { key, showers, done, fullRoutine, skinDates, settings });
+      const door = showers.length > 0 || status === "rinsed";
+      const star = showers.length > 0 && twistMet(d.twist, { key, showers, done, fullRoutine, skinDates, settings });
       if (star) add("Event star", POINTS.eventStar);
       const er = eventResults[ev.id];
       er.days[key] = { door, star };
@@ -250,8 +277,26 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     realRun,          // real shower days in a row toward the next shield
     level: levelFor(total),
     ratedCount, ratingSum, tagCounts, gearUse, gearLast, totalShowers,
-    badgeCounts, levelHistory,
+    badgeCounts, levelHistory, rinseDates, shieldDates, moodCounts, tempCounts, minutesList,
   });
+
+  // Progress toward badges not yet earned: [have, need]. Streak badges use the current streak.
+  const curEv = events.find((e) => today >= e.start && today <= e.days[e.days.length - 1].date);
+  const curEr = curEv && eventResults[curEv.id];
+  const maxGear = Math.max(0, ...Object.values(gearUse));
+  const p = {
+    first_rinse: [totalShowers, 1], three_peat: [streak, 3], week_clean: [streak, 7], fortnight: [streak, 14],
+    monthly: [streak, 30], century: [streak, 100], night_owl: [nightShowers, 30], early_bird: [morningShowers, 1],
+    morning_person: [morningShowers, 10], routine_machine: [fullRun, 7], pearly_whites: [teethRun, 14],
+    smooth: [shaveCount, 10], ears_club: [earsCount, 10], skin_diary: [skinChecks.length, 4], hundred: [totalShowers, 100],
+    polar_bear: [coldCount, 10], concert_hall: [tagCounts.singing || 0, 10], critic: [ratedCount, 30],
+    gearhead: [gear.filter((g) => !g.retired).length, 5], loyal: [maxGear, 30], punctual: [punctualRun, 7],
+    steam_room: [tempCounts.hot || 0, 10], speedrun: [shortCount, 10], mood_ring: [Object.keys(moodCounts).length, 6],
+    diarist: [noteCount, 10],
+  };
+  if (curEv && curEv.doorsBadge) p[curEv.doorsBadge.id] = [curEr.doors, curEv.doorsBadge.need];
+  if (curEv && curEv.starsBadge) p[curEv.starsBadge.id] = [curEr.stars, curEv.days.length];
+  for (const [id, [have, need]] of Object.entries(p)) result.progress[id] = [Math.min(have, need), need];
   return result;
 }
 

@@ -32,6 +32,13 @@ every door in a month earns Full House; every star earns Perfect Month.
 January 2027 is a special Fresh Start event with its own badges. Edit
 `MONTH_TWISTS`, `MONTH_REWARDS` and `MONTH_EMOJI` to change them.
 
+## Quick rinse
+
+On a night you can't shower, a quick rinse opens the day's door and holds the
+streak without growing it. It earns no points and never earns the twist star.
+One counts per `RINSE_EVERY` days (7); a second one in that window is treated
+like a missed day (a shield covers it if you have one).
+
 ## Look
 
 White type and frosted panels on a blue gradient, the same as the share

@@ -10,6 +10,11 @@ export const SCHEMA_VERSION = 3; // v2 added the gear store, v3 split mouthwash 
 // The built-in shower item. It cannot be removed and is the only streak driver.
 export const SHOWER_ID = "shower";
 
+// Quick rinse: on a night you can't shower, a wash-up keeps the door open and
+// holds the streak (no points, no growth). One counts per RINSE_EVERY days.
+export const RINSE_ID = "rinse";
+export const RINSE_EVERY = 7;
+
 // Point values (defaults).
 export const POINTS = {
   morningBonus: 25,     // shower between morningStart and morningEnd
@@ -30,7 +35,7 @@ export const SHIELDS = {
 export const DEFAULT_SETTINGS = {
   morningStart: "04:00",
   morningEnd: "11:59",
-  editWindowDays: 2,      // today plus this many past days are editable
+  editWindowDays: 3,      // today plus this many past days are editable
   maxShields: 3,
   reminderTime: "21:30",  // shown in the reminder guide only
   riskTime: "21:00",      // Today turns urgent after this if you haven't showered
@@ -42,8 +47,12 @@ export const DEFAULT_SETTINGS = {
   installSeen: false,
   lastSeenLevel: 1,
   productLookup: true,
-  theme: "auto",          // auto (follow the phone), light or dark    // look up scanned barcodes in Open Beauty Facts
+  theme: "auto",          // auto (follow the phone), light or dark
   bannerDismissedOn: null,
+  reminderDone: false,    // hides the week-1 reminder card on Home
+  inboxReadAt: null,      // ISO time the inbox was last opened
+  customTags: [],         // [{ id, label }] tags the user adds in the log sheet
+  editWindowBumped: false, // one-time move from the old default of 2 days to 3
 };
 
 // Showers at or after this hour count toward Night Owl.
@@ -112,6 +121,11 @@ export const BADGES = [
   { id: "perfect_month",  emoji: "🌟", tier: "legendary", name: "Perfect Month",   rule: "Earn every star in a month" },
   { id: "fresh_start",    emoji: "🎆", tier: "epic",      name: "Fresh Start",     rule: "Open 25 doors in Fresh Start January" },
   { id: "perfect_jan",    emoji: "🌟", tier: "legendary", name: "Perfect January", rule: "Earn all 31 stars in Fresh Start January" },
+  { id: "steam_room",     emoji: "♨️", tier: "rare",      name: "Steam Room",      rule: "10 hot showers" },
+  { id: "speedrun",       emoji: "⏱️", tier: "rare",      name: "Speedrun",        rule: "10 showers of 5 minutes or less" },
+  { id: "mood_ring",      emoji: "💍", tier: "rare",      name: "Mood Ring",       rule: "Log 6 different moods" },
+  { id: "diarist",        emoji: "📝", tier: "common",    name: "Shower Diarist",  rule: "Write 10 shower notes" },
+  { id: "rinse_saver",    emoji: "💦", tier: "common",    name: "Saved by the Rinse", rule: "A quick rinse holds your streak" },
 ];
 
 // Badges that can be earned again; the Badges screen shows "×N".
@@ -121,7 +135,7 @@ export const REPEATABLE = ["full_house", "perfect_month", "double_dip", "live_he
 export const TAGS = [
   { id: "cold_finish",  label: "🥶 Cold finish" },
   { id: "hair_wash",    label: "🧴 Hair wash" },
-  { id: "quick",        label: "⚡ Quick rinse" },
+  { id: "quick",        label: "⚡ Quick" },
   { id: "marathon",     label: "⏳ Marathon" },
   { id: "post_workout", label: "🏋️ Post-workout" },
   { id: "singing",      label: "🎤 Concert" },
@@ -129,6 +143,29 @@ export const TAGS = [
   { id: "steam",        label: "♨️ Extra steamy" },
   { id: "sick",         label: "🤒 Under the weather" },
   { id: "away",         label: "🧳 Away game" },
+];
+
+// Tags grouped for the log sheet. Custom tags (settings.customTags) go last.
+export const TAG_GROUPS = [
+  { label: "Vibe",           tags: ["thoughts", "singing", "quick", "marathon"] },
+  { label: "Water & extras", tags: ["cold_finish", "steam", "hair_wash", "post_workout"] },
+  { label: "Life",           tags: ["sick", "away"] },
+];
+
+// Optional mood and water temperature on each shower.
+export const MOODS = [
+  { id: "drained", emoji: "😩", label: "Drained" },
+  { id: "meh",     emoji: "😐", label: "Meh" },
+  { id: "calm",    emoji: "😌", label: "Calm" },
+  { id: "great",   emoji: "🤩", label: "Great" },
+  { id: "frozen",  emoji: "🥶", label: "Frozen" },
+  { id: "fired",   emoji: "🔥", label: "Fired up" },
+  { id: "sick",    emoji: "🤒", label: "Sick" },
+];
+export const TEMPS = [
+  { id: "cold", label: "Cold" },
+  { id: "warm", label: "Warm" },
+  { id: "hot",  label: "Hot" },
 ];
 
 // ---------- Gear: the products and tools you shower with ----------
