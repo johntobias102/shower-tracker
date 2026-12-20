@@ -59,7 +59,18 @@ async function celebrateNew() {
   }
 }
 
+// Light / Dark / Auto. Mirrored in localStorage so index.html can apply it before paint.
+function applyTheme(theme) {
+  const root = document.documentElement;
+  if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+  else delete root.dataset.theme;
+  try { localStorage.setItem("theme", theme); } catch {}
+  const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = dark ? "#0b1220" : "#f4f7fb"; });
+}
+
 function render() {
+  applyTheme(state.data.settings.theme);
   const s = state.data.settings;
   if (!s.installSeen && !isStandalone()) return renderFirstRun();
   tabbar.hidden = false;
@@ -128,6 +139,8 @@ setInterval(() => {
   if (state.result && state.tab === "today" && !document.hidden && !typing) render();
 }, 60000);
 window.addEventListener("pageshow", checkDate);
+// Auto mode: follow the phone when it switches between light and dark.
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (state.data) applyTheme(state.data.settings.theme); });
 
 // ---------- Service worker and the "Update ready" bar ----------
 function setupServiceWorker() {

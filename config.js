@@ -41,7 +41,8 @@ export const DEFAULT_SETTINGS = {
   firstRunAt: null,
   installSeen: false,
   lastSeenLevel: 1,
-  productLookup: true,    // look up scanned barcodes in Open Beauty Facts
+  productLookup: true,
+  theme: "auto",          // auto (follow the phone), light or dark    // look up scanned barcodes in Open Beauty Facts
   bannerDismissedOn: null,
 };
 

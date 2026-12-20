@@ -148,6 +148,12 @@ export function render(root, ctx) {
     h("h1", "Settings"),
     message ? h("div.banner", h("span.grow", message), h("button.ghost", { "aria-label": "Dismiss", onclick: () => { message = ""; refresh(); } }, "✕")) : null,
 
+    h("h2", "Look"),
+    h("div.card",
+      h("div.seg", { role: "group", "aria-label": "Theme" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, label]) =>
+        h("button", { "aria-pressed": String((settings.theme || "auto") === v), onclick: () => saveSetting("theme", v) }, label))),
+      h("p.small.muted", { style: "margin:6px 0 0" }, "Auto follows your phone's light or dark mode.")),
+
     h("h2", "Checklist"),
     h("div.card", rows, h("div.row", { style: "margin-top:10px" }, newName, h("button", { onclick: addItem }, "Add"))),
 
