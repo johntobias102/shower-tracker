@@ -6,7 +6,7 @@ import { SHOWER_ID, RINSE_ID, RINSE_EVERY, POINTS, TAGS, TAG_GROUPS, MOODS, TEMP
 import { put, setSetting } from "../db.js";
 import { addDays, showerTime, gearItems, itemSlot, isDaily, dueInfo, everyLabel } from "../scoring.js";
 import { editableDays } from "./today.js";
-import { h, fmtDate, fmtTime as fmtTimeShort, dragToClose } from "../ui.js";
+import { h, fmtDate, fmtTime as fmtTimeShort, dragToClose, queueCard } from "../ui.js";
 
 let celebrate = null; // set when a shower was just logged; played after the next render
 const pendingGear = {}; // date -> gear ids picked before the shower is logged
@@ -38,8 +38,11 @@ export function render(root, { state, refresh, go, back }) {
 
   // Save a changed entry list, then recompute everything.
   async function save(newEntries) {
+    const wasDeep = !!result.dayResults[date]?.deepClean;
     await put("days", { ...(days[date] || {}), date, entries: newEntries, note: days[date]?.note || "" });
     await refresh();
+    if (!wasDeep && state.result.dayResults[date]?.deepClean)
+      queueCard({ emoji: "✨", title: "Deep clean!", text: `Shower and every item done. +${POINTS.deepClean} bonus.` });
   }
   const newEntry = (itemId) => {
     const e = { itemId, loggedAt: new Date().toISOString(), location: null };
@@ -342,6 +345,20 @@ export function render(root, { state, refresh, go, back }) {
     h("ul.checklist", l.flatMap((i) => [itemRow(i)].flat())),
   ]);
 
+  // ---- Deep clean: the shower and every item on the list, same day ----
+  const deepAll = items.filter((i) => i.active);
+  const deepLeft = deepAll.filter((i) => !entries.some((e) => e.itemId === i.id));
+  let deepCard = null;
+  if (res?.deepClean) {
+    deepCard = h("div.deep-card.done", h("span.deep-emoji", { "aria-hidden": "true" }, "✨"),
+      h("span.grow", h("b", "Deep clean"), h("span.small.block", `Everything done. +${POINTS.deepClean} bonus.`)));
+  } else {
+    deepCard = h("div.deep-card", h("span.deep-emoji", { "aria-hidden": "true" }, "✨"),
+      h("span.grow", h("b", `Deep clean · ${deepLeft.length} left`),
+        h("span.small.block.muted", `Shower and every item${isToday ? " today" : ""}, even the every-few-days ones: +${POINTS.deepClean}.`),
+        deepLeft.length <= 4 ? h("span.small.block", deepLeft.map((i) => i.name).join(", ")) : null));
+  }
+
   // ---- Skin check-in: a photo and a 1–5 rating, about once a week ----
   let skinRow = null;
   if (isToday) {
@@ -366,6 +383,7 @@ export function render(root, { state, refresh, go, back }) {
     gearCard,
     h("div.row.section-head", h("h2.grow", "Routine"),
       h("span.small.muted", `${doneCount} of ${routine.length}${res?.fullRoutine ? ` · full routine +${POINTS.fullRoutine}` : ""}`)),
+    deepCard,
     ...list.flat(),
     ...(skinRow || []),
     sheet,

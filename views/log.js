@@ -32,7 +32,7 @@ function rows(state, go) {
     const doneR = routine.filter((i) => ids.has(i.id)).length;
     const extras = [...ids].filter((id) => id !== SHOWER_ID && id !== RINSE_ID && !routine.some((i) => i.id === id)).map(itemName);
     const routineLine = routine.length || extras.length
-      ? `✓ ${doneR} of ${routine.length} routine${result.dayResults[k]?.fullRoutine ? " · full" : ""}${extras.length ? ` · ${extras.join(", ")}` : ""}` : null;
+      ? `✓ ${doneR} of ${routine.length} routine${result.dayResults[k]?.deepClean ? " · ✨ deep clean" : result.dayResults[k]?.fullRoutine ? " · full" : ""}${extras.length ? ` · ${extras.join(", ")}` : ""}` : null;
     showers.forEach((s, i) => {
       const t = showerTime(s);
       const mood = MOODS.find((m) => m.id === s.mood);

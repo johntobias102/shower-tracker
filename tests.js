@@ -335,3 +335,15 @@ test("Frequency: every N days, old daily/weekly items, due dates", () => {
   const r = computeAll({ items: its, days: log(MON, [[["shower"], ["teeth_am"], ["teeth_pm"], ["mouthwash"]]]), settings, today: MON });
   eq(r.dayResults[MON].fullRoutine, true, "an every-2 item leaves the full routine");
 });
+
+test("Deep clean: shower and every active item in one day", () => {
+  const all = DEFAULT_ITEMS.map((i) => [i.id]);
+  const r = computeAll({ items: DEFAULT_ITEMS, days: log(MON, [all]), settings, today: MON, events: [] }).dayResults[MON];
+  eq(r.deepClean, true, "all done");
+  eq(r.breakdown.some((b) => b.label === "Deep clean" && b.pts === 50), true, "bonus");
+  const r2 = computeAll({ items: DEFAULT_ITEMS, days: log(MON, [all.filter(([id]) => id !== "groom")]), settings, today: MON, events: [] });
+  eq(r2.dayResults[MON].deepClean, false, "one left");
+  const hidden = DEFAULT_ITEMS.map((i) => (i.id === "groom" ? { ...i, active: false } : i));
+  eq(computeAll({ items: hidden, days: log(MON, [all.filter(([id]) => id !== "groom")]), settings, today: MON, events: [] }).dayResults[MON].deepClean, true, "hidden items don't count");
+  eq(computeAll({ items: DEFAULT_ITEMS, days: log(MON, [all.filter(([id]) => id !== "shower")]), settings, today: MON, events: [] }).dayResults[MON].deepClean, false, "needs a shower");
+});

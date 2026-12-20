@@ -71,6 +71,11 @@ is due once that many days have passed since you last did it. Items saved
 before 1.8 carried `cadence` ("daily"/"weekly"); `itemEvery()` in
 `scoring.js` still reads it.
 
+## Deep clean
+
+A day with a shower and every active checklist item done, daily or not, is a
+deep clean: +`POINTS.deepClean` (50). Hidden items don't count.
+
 ## Look
 
 White type and frosted panels on a blue gradient, the same as the share
@@ -111,6 +116,7 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.9.0 | Deep clean: shower plus every active item in one day earns +50, a gold card and the Deep Clean (epic) and Spotless (legendary, 10) badges. New weekly item 🍆 Landscaping, with the Groundskeeper badge. |
 | 1.8.0 | Checklist items repeat every N days (ears every other day, shave every 4 days by default; presets or custom). Settings redone as iPhone-style grouped lists with pages; Log moved into Settings; skin check-in on the day checklist; ✉️ inbox. Feedback tab removed (database v5 drops its store). |
 | 1.7.0 | Build tab: each month is a picture you assemble one piece per shower (tree, snowy town, chocolates, garden, rainbow, bouquet, beach, campsite, aquarium, bookshelf, pumpkins, feast). Gaps for missed days, topper for a full month, gallery, share image. Calendar rewards are the scene pieces. |
 | 1.6.0 | Gear per checklist item (used-for, true cost per use, spend by item); run-out forecast on To buy; one-tap Log on Home; Morning/Night groups; Sunday recap; one card for 3+ new badges; Log shows routine items; tags and long Stats cards fold; future rewards hidden (Settings → Look). |

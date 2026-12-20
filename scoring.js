@@ -75,6 +75,8 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
   settings = { ...DEFAULT_SETTINGS, ...settings };
   const itemById = Object.fromEntries(items.map((i) => [i.id, i]));
   const routineItems = items.filter((i) => i.active && isDaily(i) && i.countsForFullRoutine);
+  // Deep clean: a shower plus every active item, whatever its frequency.
+  const deepItems = items.filter((i) => i.active && i.id !== SHOWER_ID);
 
   const dayResults = {};
   const badgeDates = {};
@@ -107,7 +109,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
   let started = false;        // streak rules apply from the first shower on
   let prevStatus = null, prevBroke = false;
   let total = 0, totalShowers = 0, nightShowers = 0, morningShowers = 0;
-  let fullRun = 0, teethRun = 0, shaveCount = 0, earsCount = 0;
+  let fullRun = 0, teethRun = 0, shaveCount = 0, earsCount = 0, groomCount = 0, deepCount = 0;
   let ratedCount = 0, ratingSum = 0;
   let punctualRun = 0, lastHour = null, prevWasShower = false, lastLevel = 1;
   const badgeCounts = {};
@@ -220,6 +222,8 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     }
     const fullRoutine = routineItems.length > 0 && routineItems.every((i) => done.has(i.id));
     if (fullRoutine) add("Full routine", POINTS.fullRoutine);
+    const deepClean = showers.length > 0 && deepItems.length > 0 && deepItems.every((i) => done.has(i.id));
+    if (deepClean) add("Deep clean", POINTS.deepClean);
 
     // ---- Event door (opened by any shower) and star (the day's twist) ----
     let event = null;
@@ -243,6 +247,10 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     teethRun = done.has("teeth_am") && done.has("teeth_pm") ? teethRun + 1 : 0;
     if (done.has("shave")) shaveCount += 1;
     if (done.has("ears")) earsCount += 1;
+    if (done.has("groom")) groomCount += 1;
+    if (deepClean) { deepCount += 1; count("deep_clean", key); }
+    if (groomCount >= 10) earn("groundskeeper", key);
+    if (deepCount >= 10) earn("spotless", key);
     if (totalShowers >= 1) earn("first_rinse", key);
     if (streak >= 3) earn("three_peat", key);
     if (streak >= 7) earn("week_clean", key);
@@ -263,7 +271,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     prevWasShower = showers.length > 0;
     const lv = levelFor(total).level;
     if (lv > lastLevel) { levelHistory.push({ level: lv, name: levelFor(total).name, date: key }); lastLevel = lv; }
-    dayResults[key] = { points, breakdown, status, streak, shields, showers: showers.length, fullRoutine, event };
+    dayResults[key] = { points, breakdown, status, streak, shields, showers: showers.length, fullRoutine, deepClean, event };
     if (status !== "pending" && status !== "none") { prevStatus = status; prevBroke = broke; }
     else if (status === "none" && key !== today) { prevStatus = null; prevBroke = false; }
   }
@@ -406,12 +414,12 @@ export function gearItems(g, items) {
   const has = (...xs) => xs.filter((x) => ids.has(x));
   const n = (g.name || "").toLowerCase();
   if (/mouthwash|listerine|rinse|scope/.test(n)) return has("mouthwash", "mouthwash_pm");
-  if (/razor|blade|trimmer|shav/.test(n)) return has("shave");
+  if (/razor|blade|trimmer|shav/.test(n)) return has("shave", "groom");
   if (/swab|q-tip|ear/.test(n)) return has("ears");
   switch (g.category) {
     case "teeth": return has("teeth_am", "teeth_pm");
     case "face": case "skin": return has("face");
-    case "tools": return has("shave");
+    case "tools": return has("shave", "groom");
     default: return has(SHOWER_ID);
   }
 }

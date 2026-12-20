@@ -25,6 +25,7 @@ export const POINTS = {
   streakBonusCap: 30,   // streak bonus = streak day number, capped here
   secondShower: 10,     // one extra shower per day, no streak or bonus
   fullRoutine: 15,      // every daily routine item done that day
+  deepClean: 50,        // a shower and every checklist item done the same day
   newItem: 5,           // points for an item the user adds
   eventStar: 10,        // completing an event's daily twist
 };
@@ -75,6 +76,7 @@ export const DEFAULT_ITEMS = [
   { id: "face",     name: "Wash face",             points: 5, every: 1, countsForFullRoutine: true },
   { id: "ears",     name: "Clean ears",            points: 5, every: 2, countsForFullRoutine: false },
   { id: "shave",    name: "Shave or trim",         points: 10, every: 4, countsForFullRoutine: false },
+  { id: "groom",    name: "🍆 Landscaping",         points: 10, every: 7, countsForFullRoutine: false },
 ].map((item, i) => ({ builtIn: false, active: true, order: i, ...item }));
 
 // Levels by lifetime points. Past the last one: +4,000 per level.
@@ -112,6 +114,9 @@ export const BADGES = [
   { id: "pearly_whites",  emoji: "🦷", tier: "rare",      name: "Pearly Whites",   rule: "Both teeth items 14 days in a row" },
   { id: "smooth",         emoji: "🪒", tier: "rare",      name: "Smooth Operator", rule: "10 shaves or trims" },
   { id: "ears_club",      emoji: "👂", tier: "rare",      name: "Clean Ears Club", rule: "10 ear cleans" },
+  { id: "groundskeeper",  emoji: "🍆", tier: "rare",      name: "Groundskeeper",   rule: "10 landscaping sessions" },
+  { id: "deep_clean",     emoji: "✨", tier: "epic",      name: "Deep Clean",      rule: "Shower and every checklist item in one day" },
+  { id: "spotless",       emoji: "💎", tier: "legendary", name: "Spotless",        rule: "10 deep cleans" },
   { id: "skin_diary",     emoji: "📸", tier: "common",    name: "Skin Diary",      rule: "4 weekly skin check-ins" },
   { id: "hundred",        emoji: "🏆", tier: "epic",      name: "Hundred Club",    rule: "100 lifetime showers" },
   { id: "polar_bear",     emoji: "🥶", tier: "epic",      name: "Polar Bear",      rule: "10 cold finishes" },

@@ -1,6 +1,6 @@
 // app.js — startup, tab routing, recompute-on-change, midnight rollover, updates.
 
-import { APP_NAME, BADGES } from "./config.js";
+import { APP_NAME, BADGES, DEFAULT_ITEMS } from "./config.js";
 import { loadAll, put, setSetting } from "./db.js";
 import { computeAll, todayKey, gearItems } from "./scoring.js";
 import { h, queueCard } from "./ui.js";
@@ -250,6 +250,15 @@ async function start() {
       await put("items", { ...rest, every });
     }
     await setSetting("everySet", true);
+  }
+  // One time (1.9): add Landscaping to existing checklists, at the end.
+  if (!s.groomAdded) {
+    const all = (await loadAll()).items;
+    if (!all.some((i) => i.id === "groom")) {
+      const def = DEFAULT_ITEMS.find((i) => i.id === "groom");
+      await put("items", { ...def, order: Math.max(...all.map((i) => i.order)) + 1 });
+    }
+    await setSetting("groomAdded", true);
   }
   // One time: the editable window's default went from 2 past days to 3.
   if (!s.editWindowBumped) {
