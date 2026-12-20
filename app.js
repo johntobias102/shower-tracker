@@ -13,7 +13,7 @@ import * as gear from "./views/gear.js";
 import * as event from "./views/event.js";
 
 const VIEWS = { today, stats, badges, skin, settings, gear, event };
-const TABS = ["today", "stats", "badges", "skin", "settings"]; // gear and event open from Today
+const TABS = ["today", "stats", "gear", "badges", "skin"]; // settings and event open from Today
 const view = document.getElementById("view");
 const tabbar = document.querySelector(".tabbar");
 
@@ -66,7 +66,9 @@ function render() {
   tabbar.querySelectorAll("button").forEach((b) =>
     b.setAttribute("aria-current", b.dataset.tab === current ? "page" : "false"));
   view.replaceChildren();
-  VIEWS[state.tab].render(view, { state, refresh, go, back: () => go(state.lastTab) });
+  // Screens outside the tab bar get a Back button.
+  const back = TABS.includes(state.tab) ? null : () => go(state.lastTab);
+  VIEWS[state.tab].render(view, { state, refresh, go, back });
 }
 
 export function go(tab) {

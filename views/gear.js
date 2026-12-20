@@ -191,7 +191,7 @@ export function render(root, ctx) {
   const retired = gear.filter((g) => g.retired);
 
   root.append(...[
-    h("button.ghost.back", { onclick: back }, "‹ Back"),
+    back ? h("button.ghost.back", { onclick: back }, "‹ Back") : null,
     h("h1", "Gear"),
     h("p.small.muted", "Products and tools you shower with. Usual gear attaches to every new shower. Scan a barcode to fill in details, or scan it again later to log a restock."),
     addCard,

@@ -144,12 +144,12 @@ export function render(root, ctx) {
       onchange: (e) => saveSetting(key, Math.min(max, Math.max(min, parseInt(e.target.value, 10) || min))) }));
 
   root.append(...[
+    ctx.back ? h("button.ghost.back", { onclick: ctx.back }, "‹ Back") : null,
     h("h1", "Settings"),
     message ? h("div.banner", h("span.grow", message), h("button.ghost", { "aria-label": "Dismiss", onclick: () => { message = ""; refresh(); } }, "✕")) : null,
 
     h("h2", "Checklist"),
     h("div.card", rows, h("div.row", { style: "margin-top:10px" }, newName, h("button", { onclick: addItem }, "Add"))),
-    h("button.secondary", { style: "width:100%;margin-top:4px", onclick: () => ctx.go("gear") }, "🧰 Gear shelf"),
 
     h("h2", "Rules"),
     h("div.card",

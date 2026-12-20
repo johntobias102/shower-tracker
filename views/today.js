@@ -88,12 +88,14 @@ export function render(root, { state, refresh, go }) {
     : null;
 
   // ---- Day chips (today and the editable past days) ----
-  const chips = h("div.day-chips", editable.slice().reverse().map((k) =>
-    h("button", {
-      "aria-pressed": String(k === date),
-      onclick: () => { state.selectedDate = k; refresh(); },
-    }, k === state.today ? "Today" : k === addDays(state.today, -1) ? "Yesterday" : fmtDate(k, { weekday: "short", day: "numeric" }))
-  ));
+  const chips = h("div.top-row",
+    h("div.day-chips", editable.slice().reverse().map((k) =>
+      h("button", {
+        "aria-pressed": String(k === date),
+        onclick: () => { state.selectedDate = k; refresh(); },
+      }, k === state.today ? "Today" : k === addDays(state.today, -1) ? "Yesterday" : fmtDate(k, { weekday: "short", day: "numeric" }))
+    )),
+    h("button.icon-btn.settings-btn", { "aria-label": "Settings", onclick: () => go("settings") }, "⚙️"));
 
   if (!editable.includes(date)) {
     root.append(chips, h("p.locked", "This day is locked."));

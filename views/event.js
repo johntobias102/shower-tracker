@@ -46,7 +46,7 @@ export function render(root, ctx) {
 
   const badge = (id) => BADGES.find((b) => b.id === id);
   root.append(
-    h("button.ghost.back", { onclick: back }, "‹ Back"),
+    back ? h("button.ghost.back", { onclick: back }, "‹ Back") : null,
     h("h1", `${ev.emoji} ${ev.name}`),
     h("p.small.muted", started
       ? `${er.doors} of ${ev.days.length} doors open · ${er.stars} ⭐`

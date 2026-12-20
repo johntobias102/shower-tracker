@@ -140,7 +140,9 @@ label { display: block; }
 }
 
 /* ---------- Today ---------- */
-.day-chips { display: flex; gap: 8px; margin-bottom: 8px; overflow-x: auto; }
+.top-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.day-chips { display: flex; gap: 8px; overflow-x: auto; flex: 1; min-width: 0; }
+.settings-btn { font-size: 20px; }
 .day-chips button { flex: 0 0 auto; background: var(--card); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
 .day-chips button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 
