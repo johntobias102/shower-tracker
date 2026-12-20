@@ -98,3 +98,27 @@ export function dragToClose(layer, onClose) {
   });
   return layer;
 }
+
+// ---------- iOS grouped-list building blocks (Settings, Gear) ----------
+// A grouped section: optional header above, rounded group, optional footer below.
+export const section = (header, rows, footer) => h("section.ios-sec",
+  header ? h("h3.ios-head", header) : null,
+  h("div.ios-group", rows.flat().filter(Boolean)),
+  footer ? h("p.ios-foot", footer) : null);
+
+// One row. icon: [emoji, color]. A row with onclick is a button with a chevron,
+// unless it's a choice (check) or an action. right: a switch or an input.
+export function iosRow({ icon, label, sub, value, onclick, right, check, action, danger, dim }) {
+  const kids = [
+    icon ? h("span.ios-icon", { style: `background:${icon[1]}`, "aria-hidden": "true" }, icon[0]) : null,
+    h("span.ios-label", label, sub ? h("span.ios-sub", sub) : null),
+    value != null ? h("span.ios-value", value) : null,
+    right || null,
+    check ? h("span.ios-check", { "aria-hidden": "true" }, "✓") : null,
+    onclick && !action && check === undefined ? h("span.ios-chev", { "aria-hidden": "true" }, "›") : null,
+  ];
+  const cls = (onclick ? "button" : "div") + ".ios-row" + (action ? ".ios-action" : "") + (danger ? ".ios-danger" : "") + (dim ? ".ios-dim" : "");
+  return h(cls, onclick ? { onclick, ...(check !== undefined ? { "aria-pressed": String(!!check) } : {}) } : {}, kids);
+}
+export const toggle = (checked, onchange, label) =>
+  h("input.switch", { type: "checkbox", role: "switch", checked, "aria-label": label, onchange: (e) => onchange(e.target.checked) });

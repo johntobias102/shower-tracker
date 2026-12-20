@@ -6,6 +6,7 @@ import { SHOWER_ID, RINSE_ID, RINSE_EVERY, POINTS, TAGS, TAG_GROUPS, MOODS, TEMP
 import { put, setSetting } from "../db.js";
 import { addDays, showerTime, gearItems, itemSlot, isDaily, dueInfo, everyLabel, replaceInfo } from "../scoring.js";
 import { editableDays } from "./today.js";
+import { openPage as openSettingsPage } from "./settings.js";
 import { h, fmtDate, fmtTime as fmtTimeShort, dragToClose, queueCard } from "../ui.js";
 
 let celebrate = null; // set when a shower was just logged; played after the next render
@@ -411,6 +412,7 @@ export function render(root, { state, refresh, go, back }) {
     progress,
     ...list.flat(),
     ...(skinRow || []),
+    h("button.ghost.edit-list", { onclick: () => { openSettingsPage("checklist"); go("settings"); } }, "✏️ Turn items on or off"),
     sheet,
     undo && undo.date === date && Date.now() - undo.at < 4000 ? h("div.undo-bar", { role: "status" },
       h("span.grow", undo.text),

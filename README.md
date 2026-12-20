@@ -17,7 +17,8 @@ stays in IndexedDB on the phone.
 | `lookup.js` | The one outside request: barcode → product name via Open Beauty Facts. Off switch in Settings. |
 | `backup.js` | Export to one JSON file (share sheet or download) and import (Replace or Merge). |
 | `app.js` | Startup, tabs, recompute on every change, midnight rollover, update bar. |
-| `ui.js` | DOM helper and the one-at-a-time celebration card. |
+| `ui.js` | DOM helper, the one-at-a-time celebration card, and the iOS grouped-list rows Settings and Gear share. |
+| `guide.js` | Quick start: seven cards. Offered on Home once per app open while `settings.guidePrompt` is on; finishing, skipping or "Don't ask again" turns it off. Settings → Help reopens it or turns the offer back on. |
 | `views/*.js` | One module per screen. `today.js` is the home calendar; tapping a date opens `day.js`, where you log that day. Plus Stats, Gear, Badges, Skin, Settings. |
 | `sw.js` | Offline cache. **Set `VERSION` on every deploy** so phones get the update bar. |
 | `tests.html` / `tests.js` | Scoring tests in the browser. `node tests-node.mjs` runs the same tests in a terminal. |
@@ -71,6 +72,13 @@ is due once that many days have passed since you last did it. Items saved
 before 1.8 carried `cadence` ("daily"/"weekly"); `itemEvery()` in
 `scoring.js` still reads it.
 
+Settings → Checklist splits items into Tracking and Not tracking, each with a
+switch. Off hides the item from the day screen; its history stays. The day
+screen's "Turn items on or off" link opens that page. Extras ship off:
+Floss, Deodorant, Moisturize, Sunscreen (daily), Wash hair, Exfoliate, Trim
+nails, Trim eyebrows. Trim nose hair (every 14 days) ships on. The one-time
+`extrasAdded` migration adds them to existing checklists.
+
 ## Deep clean
 
 A day with a shower and every active checklist item done, daily or not, is a
@@ -86,6 +94,10 @@ the days it lasted (an open one over its expected life).
 Loofahs and sponges get a replace reminder every 28 days (`REPLACE_DEFAULTS`
 in `scoring.js`); any gear can set `replaceEvery` in its detail, 0 turns it
 off. "Changed it" stores `replacedAt`.
+
+Gear screens: the list (tap a row to open it), one page per item (stats,
+＋ Bought / Used it up, stock, how long it lasts, replace reminder, used for,
+purchases, details, delete), and New gear with Save in a sticky top bar.
 
 ## Points shop
 
@@ -132,6 +144,7 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.11.0 | Gear rebuilt: New gear page with Save always on screen (and Enter saves), one page per item instead of the crowded fold-out, ＋ and 📷 next to the title. Checklist switches to track items on or off, plus a link from the day screen. New item Trim nose hair, and eight extras (off by default). Quick start guide, offered on launch, with an off switch in Settings. |
 | 1.10.0 | Year in review (Wrapped) with share image and next year's goal; points shop (themes, confetti, gold checks; spending never lowers your level); due and late items on Home, not-due items folded on the day screen; one progress bar for the full routine and deep clean; deep cleans on the calendar, in Build (gold glow), badges (Squeaky Clean, Spotless, Deep Month), Stats and the weekly recap; item streaks; per-item heatmap; spending as bought or used; how long each piece of gear lasts, uses and cost per use; loofah change reminder; skin photo compare; Undo bar; inbox Mark all read; backup warning after 30 days. |
 | 1.9.0 | Deep clean: shower plus every active item in one day earns +50, a gold card and the Deep Clean (epic) and Spotless (legendary, 10) badges. New weekly item 🍆 Landscaping, with the Groundskeeper badge. |
 | 1.8.0 | Checklist items repeat every N days (ears every other day, shave every 4 days by default; presets or custom). Settings redone as iPhone-style grouped lists with pages; Log moved into Settings; skin check-in on the day checklist; ✉️ inbox. Feedback tab removed (database v5 drops its store). |

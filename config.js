@@ -64,6 +64,7 @@ export const DEFAULT_SETTINGS = {
   yearGoals: {},          // { "2027": 300 } showers you're aiming for that year
   customTags: [],         // [{ id, label }] tags the user adds in the log sheet
   editWindowBumped: false, // one-time move from the old default of 2 days to 3
+  guidePrompt: true,      // offer the quick start when the app opens
 };
 
 // Routines at or after this hour count toward Night Owl.
@@ -81,6 +82,16 @@ export const DEFAULT_ITEMS = [
   { id: "ears",     name: "Clean ears",            points: 5, every: 2, countsForFullRoutine: false },
   { id: "shave",    name: "Shave or trim",         points: 10, every: 4, countsForFullRoutine: false },
   { id: "groom",    name: "🍆 Landscaping",         points: 10, every: 7, countsForFullRoutine: false },
+  { id: "nose",     name: "Trim nose hair",        points: 5, every: 14, countsForFullRoutine: false },
+  // Extras: off until you switch them on in Settings › Checklist.
+  { id: "floss",     name: "Floss",                points: 5, every: 1, countsForFullRoutine: true,  active: false },
+  { id: "deodorant", name: "Deodorant",            points: 5, every: 1, countsForFullRoutine: true,  active: false },
+  { id: "moisturize", name: "Moisturize",          points: 5, every: 1, countsForFullRoutine: true,  active: false },
+  { id: "sunscreen", name: "Sunscreen",            points: 5, every: 1, countsForFullRoutine: true,  active: false },
+  { id: "hair",      name: "Wash hair",            points: 5, every: 2, countsForFullRoutine: false, active: false },
+  { id: "exfoliate", name: "Exfoliate",            points: 5, every: 7, countsForFullRoutine: false, active: false },
+  { id: "nails",     name: "Trim nails",           points: 5, every: 7, countsForFullRoutine: false, active: false },
+  { id: "brows",     name: "Trim eyebrows",        points: 5, every: 14, countsForFullRoutine: false, active: false },
 ].map((item, i) => ({ builtIn: false, active: true, order: i, ...item }));
 
 // Levels by lifetime points. Past the last one: +4,000 per level.

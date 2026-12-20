@@ -4,7 +4,8 @@
 import { APP_NAME, POINTS, SHOWER_ID, SHOP } from "../config.js";
 import { put, setSetting, resetAll } from "../db.js";
 import { exportBackup, validateBackup, importBackup } from "../backup.js";
-import { h, fmtDate } from "../ui.js";
+import { h, fmtDate, section, iosRow as row, toggle } from "../ui.js";
+import { openGuide } from "../guide.js";
 import { itemSlot, itemEvery, everyLabel, itemStreak } from "../scoring.js";
 
 let page = "main";        // main | checklist | item | look | rules | reminder | backup | about
@@ -15,7 +16,8 @@ let updateMsg = "";       // result of "Check for updates"
 let customOpen = false;   // the custom frequency field is showing
 
 // Opening Settings from elsewhere starts on the main list.
-export function onEnter() { page = "main"; itemId = null; customOpen = false; }
+let nextPage = null;      // set by openPage() just before go("settings")
+export function onEnter() { page = nextPage || "main"; nextPage = null; itemId = null; customOpen = false; }
 
 const fmt12 = (hhmm) => {
   const [hh, mm] = hhmm.split(":").map(Number);
@@ -25,29 +27,8 @@ const SLOT_LABEL = { am: "Morning", pm: "Night", any: "Anytime" };
 const FREQS = [1, 2, 3, 4, 7, 14, 30];
 const freqName = (n) => (n === 30 ? "Monthly" : everyLabel(n));
 
-// ---------- Building blocks ----------
-// A grouped section: optional header above, rounded group, optional footer below.
-const section = (header, rows, footer) => h("section.ios-sec",
-  header ? h("h3.ios-head", header) : null,
-  h("div.ios-group", rows.flat().filter(Boolean)),
-  footer ? h("p.ios-foot", footer) : null);
-
-// One row. icon: [emoji, color]. A row with onclick is a button with a chevron,
-// unless it's a choice (check) or an action. right: a switch or an input.
-function row({ icon, label, sub, value, onclick, right, check, action, danger, dim }) {
-  const kids = [
-    icon ? h("span.ios-icon", { style: `background:${icon[1]}`, "aria-hidden": "true" }, icon[0]) : null,
-    h("span.ios-label", label, sub ? h("span.ios-sub", sub) : null),
-    value != null ? h("span.ios-value", value) : null,
-    right || null,
-    check ? h("span.ios-check", { "aria-hidden": "true" }, "✓") : null,
-    onclick && !action && check === undefined ? h("span.ios-chev", { "aria-hidden": "true" }, "›") : null,
-  ];
-  const cls = (onclick ? "button" : "div") + ".ios-row" + (action ? ".ios-action" : "") + (danger ? ".ios-danger" : "") + (dim ? ".ios-dim" : "");
-  return h(cls, onclick ? { onclick, ...(check !== undefined ? { "aria-pressed": String(!!check) } : {}) } : {}, kids);
-}
-const toggle = (checked, onchange, label) =>
-  h("input.switch", { type: "checkbox", role: "switch", checked, "aria-label": label, onchange: (e) => onchange(e.target.checked) });
+// Open Settings straight to a page, e.g. the checklist from the day screen.
+export function openPage(p) { nextPage = p; }
 
 export function render(root, ctx) {
   const { state, refresh } = ctx;
@@ -76,6 +57,10 @@ export function render(root, ctx) {
         row({ icon: ["✅", "#34c759"], label: "Checklist", value: `${active} items`, onclick: () => open("checklist") }),
         row({ icon: ["📜", "#ff9500"], label: "Log", onclick: () => ctx.go("log") }),
       ]),
+      section("Help", [
+        row({ icon: ["👋", "#ff9500"], label: "Quick start guide", onclick: () => openGuide() }),
+        row({ icon: ["💬", "#8e8e93"], label: "Offer it when the app opens", right: toggle(settings.guidePrompt !== false, (v) => saveSetting("guidePrompt", v), "Offer the quick start when the app opens") }),
+      ]),
       section("Display", [
         row({ icon: ["🎨", "#5856d6"], label: "Appearance", value: { auto: "Auto", light: "Light", dark: "Dark" }[settings.theme || "auto"] || SHOP.find((i) => i.id === "theme_" + settings.theme)?.name.replace(" theme", ""), onclick: () => open("look") }),
         row({ icon: ["🎁", "#ff2d55"], label: "Show upcoming rewards", right: toggle(!!settings.showUpcoming, (v) => saveSetting("showUpcoming", v), "Show upcoming rewards") }),
@@ -98,8 +83,14 @@ export function render(root, ctx) {
   function checklist() {
     const shower = ordered.find((i) => i.id === SHOWER_ID);
     const rest = ordered.filter((i) => i.id !== SHOWER_ID);
+    // Each row: tap the name for its settings, flip the switch to track it or not.
+    const itemRow = (i) => h("div.ios-row.item-row" + (i.active ? "" : ".item-off"),
+      h("button.item-open", { onclick: () => open("item", i.id) },
+        h("span.ios-label", i.name, h("span.ios-sub", meta(i))),
+        h("span.ios-value", `+${i.points}`),
+        h("span.ios-chev", { "aria-hidden": "true" }, "›")),
+      toggle(i.active, (v) => saveItem({ ...i, active: v }), `Track ${i.name}`));
     const meta = (i) => {
-      if (!i.active) return "Hidden";
       const n = itemEvery(i);
       return n === 1 ? `Daily · ${SLOT_LABEL[itemSlot(i)]}` : freqName(n);
     };
@@ -117,7 +108,8 @@ export function render(root, ctx) {
       h("h1.ios-title", "Checklist"),
       banner,
       shower ? section(null, [row({ icon: ["🚿", "#007aff"], label: shower.name, sub: "Daily · keeps the streak", value: `+${shower.points}`, onclick: () => open("item", shower.id) })]) : null,
-      section("Items", rest.map((i) => row({ label: i.name, sub: meta(i), value: `+${i.points}`, dim: !i.active, onclick: () => open("item", i.id) }))),
+      section("Tracking", rest.filter((i) => i.active).map(itemRow), "Switch an item off to hide it. Its history stays."),
+      rest.some((i) => !i.active) ? section("Not tracking", rest.filter((i) => !i.active).map(itemRow), "Switch one on to add it to your checklist.") : null,
       section("Add an item", [h("div.ios-row", newName, h("button.ios-btn", { onclick: addItem }, "Add"))],
         "Daily items count toward the full routine bonus. Items due every few days add their points when you do them."),
     ];

@@ -4,6 +4,7 @@ import { APP_NAME, BADGES, DEFAULT_ITEMS } from "./config.js";
 import { loadAll, put, setSetting } from "./db.js";
 import { computeAll, todayKey, gearItems } from "./scoring.js";
 import { h, queueCard } from "./ui.js";
+import { askGuide } from "./guide.js";
 import * as today from "./views/today.js";
 import * as build from "./views/build.js";
 import * as stats from "./views/stats.js";
@@ -100,6 +101,10 @@ function render() {
   // Screens outside the tab bar get a Back button.
   const back = TABS.includes(state.tab) ? null : () => go(state.stack.pop() || state.lastTab, { back: true });
   VIEWS[state.tab].render(view, { state, refresh, go, back });
+  // Quick start offer: on Home, once per app open, until it's turned off.
+  if (state.tab === "today" && s.guidePrompt !== false && !document.querySelector(".sheet-layer")) {
+    askGuide({ turnOff: async () => { await setSetting("guidePrompt", false); await refresh(); } });
+  }
 }
 
 export function go(tab, { back = false } = {}) {
@@ -266,6 +271,16 @@ async function start() {
       await put("items", { ...def, order: Math.max(...all.map((i) => i.order)) + 1 });
     }
     await setSetting("groomAdded", true);
+  }
+  // One time (1.11): add nose hair trimming (on) and the extra items (off) to existing checklists.
+  if (!s.extrasAdded) {
+    const all = (await loadAll()).items;
+    let order = Math.max(...all.map((i) => i.order));
+    const added = ["nose", "floss", "deodorant", "moisturize", "sunscreen", "hair", "exfoliate", "nails", "brows"];
+    for (const def of DEFAULT_ITEMS.filter((d) => added.includes(d.id))) {
+      if (!all.some((i) => i.id === def.id)) await put("items", { ...def, order: ++order });
+    }
+    await setSetting("extrasAdded", true);
   }
   // One time: the editable window's default went from 2 past days to 3.
   if (!s.editWindowBumped) {

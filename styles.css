@@ -881,3 +881,48 @@ details.not-due[open] summary::after { content: " ⌃"; }
 .replace-row .grow { flex: 1; }
 .replace-set { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .replace-set input { width: 72px; }
+
+/* ---------- Gear (1.11): list, item page, New gear ---------- */
+.gear-head { display: flex; align-items: center; gap: 8px; }
+.gear-head h1 { margin: 0; flex: 1; }
+.icon-btn.round { border-radius: 50%; height: 44px; font-size: 20px; }
+.icon-btn.add-btn { background: var(--accent); color: var(--on-accent); border-color: transparent; font-size: 24px; font-weight: 700; }
+input.gear-search { width: 100%; margin: 4px 0 12px; border-radius: 12px; }
+.gear-empty { align-items: center; text-align: center; padding: 24px 18px; }
+.gear-empty .big-emoji { font-size: 44px; line-height: 1; }
+.gear-empty button { width: 100%; }
+.inv-row .chev { font-size: 22px; line-height: 1; }
+/* Item page */
+.gear-title { margin-bottom: 2px; }
+.gear-title .usual { color: #fde68a; font-size: 22px; }
+.gear-meta { color: var(--muted); margin: 0 0 12px; }
+.gear-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: var(--card); border-radius: 12px; padding: 10px 4px; text-align: center; margin-bottom: 12px; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.gear-stats b { display: block; font-size: 17px; white-space: nowrap; }
+.gear-stats span { font-size: 12px; color: var(--muted); }
+.gear-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 26px; }
+.ios-row .stepper { margin: 0; flex: 0 0 auto; gap: 6px; }
+.ios-row .stepper b { min-width: 24px; text-align: center; }
+.ios-row select.ios-select { appearance: none; -webkit-appearance: none; text-align: right; text-align-last: right; color: var(--muted); background: transparent; border: 0; min-height: 36px; font-size: 17px; }
+.ios-row select.ios-select option { color: #000; }
+.x-btn { min-height: 32px; padding: 0 8px; color: var(--muted); }
+/* New gear: iOS nav bar with Save always on screen */
+.nav-bar { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: calc(-12px - env(safe-area-inset-top)) -16px 14px; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; background: var(--card); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.nav-bar > :first-child { justify-self: start; }
+.nav-bar > b { font-size: 17px; }
+.nav-save { justify-self: end; min-height: 36px; padding: 0 18px; border-radius: 999px; font-weight: 700; }
+.wide-btn { width: 100%; margin: 0 0 26px; min-height: 50px; font-size: 17px; }
+/* Checklist rows: open the item, or flip it on/off */
+.item-row { padding-top: 0; padding-bottom: 0; }
+.item-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 10px 0; min-height: 52px; color: var(--text); font: inherit; font-weight: 400; text-align: left; border-radius: 0; }
+.item-off .item-open { opacity: .55; }
+.edit-list { display: block; margin: 14px auto 0; font-size: 15px; }
+/* Quick start */
+.guide-body { text-align: center; padding: 6px 4px 4px; }
+.guide-emoji { font-size: 52px; line-height: 1.1; margin-top: 6px; }
+.guide-body h2 { margin: 8px 0 6px; }
+.guide-body p { margin: 0 auto 14px; max-width: 34ch; line-height: 1.4; }
+.guide-dots { display: flex; justify-content: center; gap: 6px; margin: 4px 0 16px; }
+.guide-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.guide-dots span.on { background: var(--accent); width: 18px; border-radius: 4px; }
+.guide-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.guide-ask { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
