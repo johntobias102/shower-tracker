@@ -3,13 +3,15 @@
 // gap), tags, month shelves, top badges and share cards.
 
 import { SHOWER_ID, TAGS, BADGES, EVENTS, GEAR_CATEGORIES } from "../config.js";
-import { addDays, dateKey, isMorning, parseKey, showerTime, spending, spendByItem, itemEvery } from "../scoring.js";
+import { addDays, dateKey, isMorning, parseKey, showerTime, spending, spendByItem, itemEvery, itemStreak, usedCost } from "../scoring.js";
+import { setSetting } from "../db.js";
 import { shareCard } from "../share.js";
 import { h, fmtNum, fmtDate, fmtMoney } from "../ui.js";
 
 let range = "month"; // week | month | year
 let offset = 0;      // 0 = current period, -1 = previous, ...
 let rhythmMode = "time"; // time | rating | gap
+let spendMode = "bought"; // bought | used
 
 const svgBox = (inner, W, H, label) => {
   const d = h("div");
@@ -155,23 +157,33 @@ export function render(root, ctx) {
       const every = i.id === SHOWER_ID ? 1 : itemEvery(i);
       const due = Math.max(1, Math.floor(s.elapsed / every));
       const pct = s.elapsed ? Math.min(100, (n / due) * 100) : 0;
+      const st = itemStreak(state.data.days, i, today);
       return h("li",
-        h("div.row", h("span.grow", i.id === SHOWER_ID ? `🚿 ${i.name}` : i.name),
+        h("div.row", h("span.grow", i.id === SHOWER_ID ? `🚿 ${i.name}` : i.name,
+          st.current > 1 ? h("span.streak-chip", { title: `Best ${st.best}` }, ` 🔥${st.current}`) : null),
           h("b", `${n}×`), h("span.small.muted", { style: "min-width:64px;text-align:right" }, every === 1 ? `${Math.round(pct)}% of days` : `${Math.round(pct)}% on pace`)),
         h("div.level-bar.thin", h("div", { style: `width:${pct}%;background:var(--good)` })));
     })));
 
   // ---- Spending by category in this period ----
-  const cats = GEAR_CATEGORIES.filter((c) => s.spend[c.id]).sort((a, b) => s.spend[b.id] - s.spend[a.id]);
-  const maxSpend = Math.max(1, ...cats.map((c) => s.spend[c.id]));
+  // Bought: what you paid in this period. Used: what you went through, each
+  // purchase spread over the days it lasted.
+  const used = usedCost(state.data.gear, state.data.days, p.start, p.end < today ? p.end : today, today);
+  const usedPrev = usedCost(state.data.gear, state.data.days, prevP.start, prevP.end, today);
+  const src = spendMode === "used" ? { by: used.byCategory, total: used.total, prev: usedPrev.total } : { by: s.spend, total: s.spendTotal, prev: ps.spendTotal };
+  const cats = GEAR_CATEGORIES.filter((c) => src.by[c.id] >= 0.005).sort((a, b) => src.by[b.id] - src.by[a.id]);
+  const maxSpend = Math.max(1, ...cats.map((c) => src.by[c.id]));
   const spendCard = h("div.card",
-    h("div.row", h("b.grow", "Spending"), h("b", fmtMoney(s.spendTotal)), trend(s.spendTotal, ps.spendTotal, { better: "down", money: true })),
+    h("div.row", h("b.grow", "Spending"), h("b", fmtMoney(src.total)), trend(src.total, src.prev, { better: "down", money: true })),
+    h("div.seg.small-seg", [["bought", "Bought"], ["used", "Used"]].map(([id, label]) =>
+      h("button", { "aria-pressed": String(spendMode === id), onclick: () => { spendMode = id; redraw(); } }, label))),
+    spendMode === "used" ? h("p.small.muted", { style: "margin:4px 0" }, "What you went through: each purchase spread over the days it lasted.") : null,
     cats.length
       ? h("ul.bd", cats.map((c) => h("li",
-          h("div.row", h("span.grow", `${c.emoji} ${c.label}`), h("b", fmtMoney(s.spend[c.id])),
-            h("span.small.muted", { style: "min-width:64px;text-align:right" }, `${Math.round((s.spend[c.id] / s.spendTotal) * 100)}%`)),
-          h("div.level-bar.thin", h("div", { style: `width:${(s.spend[c.id] / maxSpend) * 100}%` })))))
-      : h("p.small.muted", "No gear bought in this period. Add purchases on the Gear tab."),
+          h("div.row", h("span.grow", `${c.emoji} ${c.label}`), h("b", fmtMoney(src.by[c.id])),
+            h("span.small.muted", { style: "min-width:64px;text-align:right" }, `${Math.round((src.by[c.id] / src.total) * 100)}%`)),
+          h("div.level-bar.thin", h("div", { style: `width:${(src.by[c.id] / maxSpend) * 100}%` })))))
+      : h("p.small.muted", spendMode === "used" ? "Nothing to spread yet. Add purchases on the Gear tab." : "No gear bought in this period. Add purchases on the Gear tab."),
     (() => {
       // By checklist item: each purchase shared between the items its gear is used with.
       const byItem = spendByItem(state.data.gear, items, p.start, p.end);
@@ -297,17 +309,71 @@ export function render(root, ctx) {
     footer: fmtDate(today, { month: "long", day: "numeric", year: "numeric" }),
   }, "streak.png");
   const year = p.start.slice(0, 4);
-  const shareYear = () => shareCard({
-    title: `My ${year} in showers`, bigEmoji: "🚿", big: String(s.showers), bigLabel: s.showers === 1 ? "shower" : "showers",
-    rows: [["Shower days", `${s.showerDays} of ${s.elapsed}`], ["Best streak", `${s.longest} days`],
-      ["Average rating", s.rated ? `${(s.ratingSum / s.rated).toFixed(1)} ★` : "—"], ["Usual time", s.peakHour !== null ? hourLabel(s.peakHour) : "—"],
-      ["Favorite gear", s.topGear || "—"], ["Badges earned", String(BADGES.filter((b) => earnedDate(b).startsWith(year)).length)]],
-    footer: `Level ${result.level.level} · ${result.level.name}`,
-  }, `year-in-review-${year}.png`);
 
   const firstDay = Object.keys(result.dayResults).sort()[0];
   const lv = result.level;
   const pct = Math.min(100, ((result.totalPoints - lv.min) / (lv.next - lv.min)) * 100);
+  // ---- Deep cleans: shower and every item in one day ----
+  const deeps = result.deepDates || [];
+  const inP = (a, b) => deeps.filter((k) => k >= a && k <= b).length;
+  const byMonth = {};
+  deeps.forEach((k) => { byMonth[k.slice(0, 7)] = (byMonth[k.slice(0, 7)] || 0) + 1; });
+  const bestM = Object.entries(byMonth).sort((a, b) => b[1] - a[1])[0];
+  const deepCard = h("div.card.deep-stats",
+    h("div.row", h("b.grow", "✨ Deep cleans"), h("b", String(inP(p.start, p.end))), trend(inP(p.start, p.end), inP(prevP.start, prevP.end), { digits: 0 })),
+    h("div.deep-grid",
+      h("div", h("b", String(deeps.length)), h("span", "all time")),
+      h("div", h("b", bestM ? `${bestM[1]}` : "—"), h("span", bestM ? `best · ${parseKey(bestM[0] + "-15").toLocaleDateString(undefined, { month: "short", year: "numeric" })}` : "best month")),
+      h("div", h("b", deeps.length ? fmtDate(deeps[deeps.length - 1], { month: "short", day: "numeric" }) : "—"), h("span", "last one"))),
+    h("p.small.muted", { style: "margin:6px 0 0" }, "Shower and every checklist item on the same day."));
+
+  // ---- Heatmap: one row per item, one square per day (week and month) ----
+  let heat = null;
+  if (range !== "year") {
+    const keys = [];
+    for (let k = p.start; k <= p.end; k = addDays(k, 1)) keys.push(k);
+    const shown = items.filter((i) => i.active);
+    heat = h("div.card",
+      h("b", "Who slipped"),
+      h("div.heat", { style: `--cols:${keys.length}` },
+        shown.flatMap((i) => {
+          const every = i.id === SHOWER_ID ? 1 : itemEvery(i);
+          return [h("span.heat-name", i.id === SHOWER_ID ? "🚿 Shower" : i.name),
+            h("span.heat-row", keys.map((k) => {
+              const did = (state.data.days[k]?.entries || []).some((e) => e.itemId === i.id);
+              const cls = k > today || (k === today && !did) ? "future" : did ? (result.dayResults[k]?.deepClean ? "deep" : "on") : every > 1 ? "rest" : "off";
+              return h("i." + cls, { title: `${k}: ${did ? "done" : "not done"}` });
+            }))];
+        })),
+      h("div.legend",
+        h("span", h("i.heat-on"), "Done"), h("span", h("i.heat-deep"), "Deep clean"), h("span", h("i.heat-off"), "Missed (daily)"), h("span", h("i.heat-rest"), "Not done (every few days)")));
+  }
+
+  // ---- Year goal ----
+  let goalCard = null;
+  if (range === "year") {
+    const goals = state.data.settings.yearGoals || {};
+    const g = goals[year];
+    const end = p.end < today ? p.end : today;
+    // Pace from the first day you logged in this year, so a late start isn't penalized.
+    const from = firstDay && firstDay > p.start ? firstDay : p.start;
+    const dayN = Math.max(1, Math.round((parseKey(end) - parseKey(from)) / 864e5) + 1);
+    const yearLen = Math.round((parseKey(p.end) - parseKey(from)) / 864e5) + 1;
+    const setGoal = async (n) => { await setSetting("yearGoals", { ...goals, [year]: Math.min(366, Math.max(1, n)) }); ctx.refresh(); };
+    if (g) {
+      const pace = Math.round((s.showers / dayN) * yearLen);
+      goalCard = h("div.card",
+        h("div.row", h("b.grow", `🎯 ${year} goal`), h("b", `${s.showers} of ${g}`)),
+        h("div.level-bar", h("div", { style: `width:${Math.min(100, (s.showers / g) * 100)}%` })),
+        h("div.row.small", { style: "margin-top:6px" },
+          h("span.grow.muted", s.showers >= g ? "Goal reached." : `On pace for ${pace}. ${pace >= g ? "On track." : `Need ${Math.max(0, g - s.showers)} more.`}`),
+          h("button.ghost", { "aria-label": "Lower goal", onclick: () => setGoal(g - 10) }, "−10"),
+          h("button.ghost", { "aria-label": "Raise goal", onclick: () => setGoal(g + 10) }, "+10")));
+    } else if (offset === 0) {
+      goalCard = h("button.secondary", { style: "width:100%;margin:12px 0", onclick: () => setGoal(300) }, `🎯 Set a ${year} shower goal`);
+    }
+  }
+
   root.append(...[
     h("div.profile",
       h("div.avatar", { "aria-hidden": "true" }, "✨"),
@@ -318,13 +384,15 @@ export function render(root, ctx) {
         h("span.small.muted.block", `🔥 ${result.currentStreak} now · best ${result.longestStreak} · ${fmtNum(result.totalPoints)} points`))),
     h("div.share-row",
       h("button.secondary", { onclick: shareStreak }, "📤 Share streak"),
-      range === "year" ? h("button.secondary", { onclick: shareYear }, `📤 ${year} in review`) : null),
+      range === "year" ? h("button.secondary", { onclick: () => { state.wrappedYear = Number(year); ctx.go("wrapped"); } }, `🎁 ${year} wrapped`) : null),
     seg,
     nav,
     tiles,
+    goalCard,
+    deepCard,
     breakdown,
     spendCard,
-    calendar,
+    range === "year" ? calendar : heat,
     h("div.card", h("b", range === "week" ? "Points by day" : range === "month" ? "Points by week" : "Points by month"),
       svgBox(bars(trendItems, { fmt: (v) => fmtNum(v) }), 320, 130, "Points trend")),
     rhythm,

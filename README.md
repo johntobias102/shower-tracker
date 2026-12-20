@@ -76,6 +76,22 @@ before 1.8 carried `cadence` ("daily"/"weekly"); `itemEvery()` in
 A day with a shower and every active checklist item done, daily or not, is a
 deep clean: +`POINTS.deepClean` (50). Hidden items don't count.
 
+## Gear: how long it lasts
+
+Each purchase starts a new bottle or pack. It ends at the next purchase, or
+on the day you tap Used it up (stored in `gear.finished`). Uses are logged
+entries that list the gear. Stats → Spending → Used spreads each purchase over
+the days it lasted (an open one over its expected life).
+
+Loofahs and sponges get a replace reminder every 28 days (`REPLACE_DEFAULTS`
+in `scoring.js`); any gear can set `replaceEvery` in its detail, 0 turns it
+off. "Changed it" stores `replacedAt`.
+
+## Points shop
+
+Items in `SHOP` (`config.js`). The balance is lifetime points minus what's
+been bought (`settings.shopBought`), so levels never drop.
+
 ## Look
 
 White type and frosted panels on a blue gradient, the same as the share
@@ -116,6 +132,7 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.10.0 | Year in review (Wrapped) with share image and next year's goal; points shop (themes, confetti, gold checks; spending never lowers your level); due and late items on Home, not-due items folded on the day screen; one progress bar for the full routine and deep clean; deep cleans on the calendar, in Build (gold glow), badges (Squeaky Clean, Spotless, Deep Month), Stats and the weekly recap; item streaks; per-item heatmap; spending as bought or used; how long each piece of gear lasts, uses and cost per use; loofah change reminder; skin photo compare; Undo bar; inbox Mark all read; backup warning after 30 days. |
 | 1.9.0 | Deep clean: shower plus every active item in one day earns +50, a gold card and the Deep Clean (epic) and Spotless (legendary, 10) badges. New weekly item 🍆 Landscaping, with the Groundskeeper badge. |
 | 1.8.0 | Checklist items repeat every N days (ears every other day, shave every 4 days by default; presets or custom). Settings redone as iPhone-style grouped lists with pages; Log moved into Settings; skin check-in on the day checklist; ✉️ inbox. Feedback tab removed (database v5 drops its store). |
 | 1.7.0 | Build tab: each month is a picture you assemble one piece per shower (tree, snowy town, chocolates, garden, rainbow, bouquet, beach, campsite, aquarium, bookshelf, pumpkins, feast). Gaps for missed days, topper for a full month, gallery, share image. Calendar rewards are the scene pieces. |

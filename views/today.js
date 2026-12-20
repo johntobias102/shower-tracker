@@ -5,7 +5,7 @@
 
 import { SHIELDS, POINTS, RINSE_ID, BADGES, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
-import { addDays, parseKey, dateKey, isDaily } from "../scoring.js";
+import { addDays, parseKey, dateKey, isDaily, dueInfo, everyLabel, replaceInfo } from "../scoring.js";
 import { h, fmtDate, dragToClose } from "../ui.js";
 import { twistAction, rinseAllowed } from "./day.js";
 import { unreadCount } from "./inbox.js";
@@ -64,8 +64,8 @@ export function render(root, ctx) {
 
   // ---- Week-1 reminder card: no reminder, no habit ----
   let reminderCard = null;
-  // Hidden once you've set it, or once a 7-day streak shows the habit is there.
-  if (!settings.reminderDone && monthOffset === 0 && (result.longestStreak || 0) < 7) {
+  // Shown until you say it's set.
+  if (!settings.reminderDone && monthOffset === 0) {
     reminderCard = h("div.card.reminder",
       h("div.row", h("span.ev-emoji", { "aria-hidden": "true" }, "⏰"),
         h("span.grow", h("b", "Set your daily reminder"), h("span.small.muted.block", "2 minutes in Shortcuts. It's the thing that keeps the streak going."))),
@@ -129,14 +129,15 @@ export function render(root, ctx) {
       "aria-label": label + (r.star ? ", star earned" : ""),
       "data-date": d.date,
       onclick: () => { doorOpen = d.date; redraw(); },
-    }, h("span.num", i + 1), h("span.face", face), r.star ? h("span.star", "⭐") : null) });
+    }, h("span.num", i + 1), h("span.face", face), r.star ? h("span.star", "⭐") : null,
+      result.dayResults[d.date]?.deepClean ? h("span.deep-mark", { "aria-label": "deep clean" }, "✨") : null) });
   });
   const grid = h("div.doors",
     ["S", "M", "T", "W", "T", "F", "S"].map((d) => h("span.dow", d)),
     cells.map((c) => (c.blank ? h("span") : c.el)));
   const legend = h("div.legend.cal-legend",
     h("span", h("i.lg-open"), "logged"), h("span", "🍃 light day"), h("span", h("i.lg-shield"), "shielded"),
-    h("span", h("i.lg-closed"), "not logged yet"), h("span", "⭐ twist done"));
+    h("span", h("i.lg-closed"), "not logged yet"), h("span", "⭐ twist done"), h("span", "✨ deep clean"));
 
   // ---- This month's picture: a link to the Build tab ----
   const scene = sceneFor(parseKey(first).getMonth() + 1);
@@ -154,6 +155,16 @@ export function render(root, ctx) {
           h("div.small.muted", `🛡️ ${run} of ${SHIELDS.earnEvery} shower days to your next shield`),
           h("div.dots", Array.from({ length: SHIELDS.earnEvery }, (_, i) => h("span" + (i < run ? ".on" : "")))));
 
+  // ---- What's due today: every-few-days items due or late, not done yet ----
+  const doneToday = new Set((days[today]?.entries || []).map((e) => e.itemId));
+  const dueToday = state.data.items.filter((i) => i.active && !isDaily(i) && !doneToday.has(i.id))
+    .map((i) => ({ i, d: dueInfo(days, i, today) })).filter((x) => x.d.due);
+  const swaps = state.data.gear.filter((g) => replaceInfo(g, today)?.overdue);
+  const dueLine = dueToday.length || swaps.length ? h("span.sub.due-line", "Due: ", dueToday.map(({ i, d }, n) => {
+    const late = d.next && d.next < today ? Math.round((parseKey(today) - parseKey(d.next)) / 864e5) : 0;
+    return h("span" + (late ? ".late" : ""), `${n ? ", " : ""}${i.name}${late ? ` (${late}d late)` : ""}`);
+  }), swaps.map((g, n) => h("span.late", `${n || dueToday.length ? ", " : ""}🔄 change ${g.name}`))) : null;
+
   // ---- Tonight's door ----
   let tonight = null;
   const todayDay = monthOffset === 0 && ev && ev.days.find((d) => d.date === today);
@@ -164,7 +175,8 @@ export function render(root, ctx) {
       h("span.ev-emoji", { "aria-hidden": "true" }, r.door ? todayDay.reward : "✨"),
       h("span.grow",
         h("b", r.door ? "Today's shower is logged" : "Log today's shower"),
-        h("span.sub", `Twist: ${todayDay.twist.text} ${r.star ? "· ⭐ done" : `· +${POINTS.eventStar} and a ⭐`}`)),
+        h("span.sub", `Twist: ${todayDay.twist.text} ${r.star ? "· ⭐ done" : `· +${POINTS.eventStar} and a ⭐`}`),
+        dueLine),
       // One tap: log the shower right here, then land on the day screen with its sheet.
       showeredToday0 ? h("span", { "aria-hidden": "true" }, "›")
         : h("button.quick-log", { onclick: (e) => { e.stopPropagation(); state.autoLog = today; openDay(today); } }, "🚿 Log"));
@@ -190,6 +202,10 @@ export function render(root, ctx) {
     const close = Object.entries(prog).filter(([id, [have, need]]) => have < need && have > 0 && !state.data.badges[id] && !result.badgeDates[id])
       .sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1])[0];
     const closeBadge = close && BADGES.find((b) => b.id === close[0]);
+    const deeps = (result.deepDates || []).filter((k) => k >= start && k <= recapEnd).length;
+    const lateNow = state.data.items.filter((i) => i.active && !isDaily(i)).map((i) => ({ i, d: dueInfo(days, i, recapEnd) }))
+      .filter(({ d }) => d.due && d.next && d.next < recapEnd)
+      .map(({ i, d }) => `${i.name} (${Math.round((parseKey(recapEnd) - parseKey(d.next)) / 864e5)}d late)`);
     recap = h("div.card.recap",
       h("div.row", h("b.grow", `🗞️ Your week · ${fmtDate(start, { month: "short", day: "numeric" })} – ${fmtDate(recapEnd, { month: "short", day: "numeric" })}`),
         h("button.ghost", { "aria-label": "Dismiss", onclick: async () => { await setSetting("recapDismissed", recapEnd); refresh(); } }, "✕")),
@@ -198,7 +214,8 @@ export function render(root, ctx) {
         h("div", h("b", `${possible ? Math.round((done / possible) * 100) : 0}%`), h("span", "routine")),
         h("div", h("b", pts.toLocaleString()), h("span", "points")),
         h("div", h("b", "$" + Math.round(spent)), h("span", "gear"))),
-      closeBadge ? h("p.small", { style: "margin:8px 0 0" }, `Closest badge: ${closeBadge.emoji} ${closeBadge.name}, ${close[1][1] - close[1][0]} to go.`) : null);
+      h("p.small", { style: "margin:8px 0 0" }, `✨ ${deeps} deep clean${deeps === 1 ? "" : "s"}${lateNow.length ? ` · Late: ${lateNow.join(", ")}` : " · nothing late"}`),
+      closeBadge ? h("p.small", { style: "margin:4px 0 0" }, `Closest badge: ${closeBadge.emoji} ${closeBadge.name}, ${close[1][1] - close[1][0]} to go.`) : null);
   }
 
   // ---- Next month teaser (last stretch of the month) ----
@@ -210,16 +227,17 @@ export function render(root, ctx) {
     if (next && left <= 12) teaser = h("p.teaser.small.center", `${next.emoji} ${next.name} starts in ${left} day${left === 1 ? "" : "s"}.`);
   }
 
-  // ---- Year in review: Dec 26 – Jan 7 ----
+  // ---- Year in review: Dec 15 – Jan 15 ----
   let reviewCard = null;
   const md = today.slice(5);
-  if (monthOffset === 0 && (md >= "12-26" || md <= "01-07")) {
-    const inJan = md <= "01-07";
+  if (monthOffset === 0 && (md >= "12-15" || md <= "01-15")) {
+    const inJan = md <= "01-15";
     const year = Number(today.slice(0, 4)) - (inJan ? 1 : 0);
-    reviewCard = h("button.event-card", {
-      onclick: () => { state.statsJump = { range: "year", offset: inJan ? -1 : 0 }; go("stats"); },
-    }, h("span.ev-emoji", { "aria-hidden": "true" }, "🗓️"),
-      h("span.grow", h("b", `Your ${year} in review`), h("span.sub", "Showers, best streak, usual time, favorite gear. Tap to see and share.")));
+    reviewCard = h("button.event-card.wrapped-link", {
+      onclick: () => { state.wrappedYear = year; go("wrapped"); },
+    }, h("span.ev-emoji", { "aria-hidden": "true" }, "🎁"),
+      h("span.grow", h("b", `Your ${year}, wrapped`), h("span.sub", "Showers, streaks, deep cleans, gear and spend. Tap to see, share and set next year's goal.")),
+      h("span", { "aria-hidden": "true" }, "›"));
   }
 
   // ---- Door sheet: what's behind a door, its twist, and what you can do ----
@@ -269,6 +287,7 @@ export function render(root, ctx) {
     top,
     riskCard,
     tonight,
+    reviewCard,
     recap,
     reminderCard,
     strip,
@@ -277,7 +296,6 @@ export function render(root, ctx) {
     shelf,
     shieldLine,
     teaser,
-    reviewCard,
     doorSheet,
   ].filter(Boolean));
 }

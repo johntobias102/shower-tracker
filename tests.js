@@ -1,6 +1,6 @@
 // tests.js — scoring test cases. Run in the browser via tests.html,
 // or with Node: node tests-node.mjs
-import { computeAll, addDays, levelFor, gearItems, itemSlot, spendByItem, runOutDate, itemEvery, dueInfo, everyLabel } from "./scoring.js";
+import { computeAll, addDays, levelFor, gearItems, itemSlot, spendByItem, runOutDate, itemEvery, dueInfo, everyLabel, itemStreak, gearLife, usedCost, pointsBalance, replaceInfo } from "./scoring.js";
 import { DEFAULT_ITEMS, DEFAULT_SETTINGS } from "./config.js";
 
 // The worked example in the brief predates the night mouthwash, so tests use the original list.
@@ -346,4 +346,33 @@ test("Deep clean: shower and every active item in one day", () => {
   const hidden = DEFAULT_ITEMS.map((i) => (i.id === "groom" ? { ...i, active: false } : i));
   eq(computeAll({ items: hidden, days: log(MON, [all.filter(([id]) => id !== "groom")]), settings, today: MON, events: [] }).dayResults[MON].deepClean, true, "hidden items don't count");
   eq(computeAll({ items: DEFAULT_ITEMS, days: log(MON, [all.filter(([id]) => id !== "shower")]), settings, today: MON, events: [] }).dayResults[MON].deepClean, false, "needs a shower");
+});
+
+test("Item streaks, gear life, used cost, deep clean badges", () => {
+  const ears = { id: "ears", every: 2 };
+  const days = log(MON, [[["ears"]], [], [["ears"]], [], [], [], [["ears"]]]);
+  eq(itemStreak(days, ears, addDays(MON, 6)), { current: 1, best: 2, unit: "times" }, "every-2 streak");
+  eq(itemStreak(days, ears, addDays(MON, 9)).current, 0, "overdue ends it");
+  const g = { id: "p", category: "teeth", purchases: [{ date: MON, price: 6 }, { date: addDays(MON, 4), price: 8 }] };
+  const gd = log(MON, [[["teeth_am"]], [["teeth_am"]], [["teeth_am"]], [], [["teeth_am"]]]);
+  Object.values(gd).forEach((d) => d.entries.forEach((x) => (x.gear = ["p"])));
+  const life = gearLife(g, gd, addDays(MON, 4));
+  eq(life.bottles.map((b) => [b.days, b.uses, b.open]), [[4, 3, false], [1, 1, true]], "bottles");
+  eq(life.bottles[0].perUse, 2, "per use");
+  eq(life.avgDays, 4, "lasts");
+  const c = usedCost([{ id: "x", category: "hair", purchases: [{ date: "2026-11-01", price: 30 }, { date: "2026-12-01", price: 30 }] }], {}, "2026-11-01", "2026-11-30", "2026-12-20");
+  eq(Math.round(c.total), 30, "one bottle a month");
+  const all = DEFAULT_ITEMS.map((i) => [i.id]);
+  const r = computeAll({ items: DEFAULT_ITEMS, days: log("2026-12-01", [all, all, all, all, all]), settings, today: "2026-12-05", events: [] });
+  eq([!!r.badgeDates.squeaky, r.badgeDates.deep_month, r.deepDates.length], [true, "2026-12-04", 5], "deep badges");
+  eq(pointsBalance(5000, ["a"], [{ id: "a", cost: 1500 }]), 3500, "balance");
+});
+
+test("Replace reminder: loofah every 28 days from the latest swap or purchase", () => {
+  const g = { id: "l", category: "sponge", addedAt: "2026-11-01T10:00:00Z", purchases: [{ date: "2026-11-10", price: 4 }] };
+  eq(replaceInfo(g, "2026-12-07").overdue, false, "27 days");
+  eq(replaceInfo(g, "2026-12-08"), { every: 28, since: "2026-11-10", due: "2026-12-08", age: 28, overdue: true, soon: false }, "due");
+  eq(replaceInfo({ ...g, replacedAt: "2026-12-08" }, "2026-12-08").overdue, false, "changed it");
+  eq(replaceInfo({ ...g, replaceEvery: 0 }, "2027-01-01"), null, "off");
+  eq(replaceInfo({ id: "s", category: "hair", addedAt: "2026-01-01" }, "2026-12-01"), null, "shampoo has none");
 });

@@ -14,8 +14,10 @@ import * as gear from "./views/gear.js";
 import * as day from "./views/day.js";
 import * as log from "./views/log.js";
 import * as inbox from "./views/inbox.js";
+import * as wrapped from "./views/wrapped.js";
+import * as shop from "./views/shop.js";
 
-const VIEWS = { today, build, log, stats, badges, skin, settings, gear, day, inbox };
+const VIEWS = { today, build, log, stats, badges, skin, settings, gear, day, inbox, wrapped, shop };
 const TABS = ["today", "build", "stats", "gear", "badges"]; // the rest open from these, with a Back button
 const view = document.getElementById("view");
 const tabbar = document.querySelector(".tabbar");
@@ -71,13 +73,18 @@ async function celebrateNew() {
   }
 }
 
-// Light / Dark / Auto. Mirrored in localStorage so index.html can apply it before paint.
-function applyTheme(theme) {
+// Light / Dark / Auto, or a theme from the shop. Mirrored in localStorage so
+// index.html can apply it before paint.
+const THEMES = ["light", "dark", "sunset", "mint", "grape", "midnight"];
+function applyTheme(theme, s = state.data.settings) {
   const root = document.documentElement;
-  if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+  // A shop theme only applies if it was bought (a restored backup might not have it).
+  const owned = ["light", "dark"].includes(theme) || (s.shopBought || []).includes("theme_" + theme);
+  if (THEMES.includes(theme) && owned) root.dataset.theme = theme;
   else delete root.dataset.theme;
-  try { localStorage.setItem("theme", theme); } catch {}
-  const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  root.classList.toggle("fx-gold", !!s.fx?.fx_gold && (s.shopBought || []).includes("fx_gold"));
+  try { localStorage.setItem("theme", root.dataset.theme || "auto"); } catch {}
+  const dark = ["dark", "midnight", "grape"].includes(theme) || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = dark ? "#0b1220" : "#f4f7fb"; });
 }
 

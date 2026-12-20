@@ -4,7 +4,7 @@
 
 import { SHOWER_ID, RINSE_ID, RINSE_EVERY, POINTS, TAGS, TAG_GROUPS, MOODS, TEMPS, GEAR_CATEGORIES, GEAR_SUGGESTIONS, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
-import { addDays, showerTime, gearItems, itemSlot, isDaily, dueInfo, everyLabel } from "../scoring.js";
+import { addDays, showerTime, gearItems, itemSlot, isDaily, dueInfo, everyLabel, replaceInfo } from "../scoring.js";
 import { editableDays } from "./today.js";
 import { h, fmtDate, fmtTime as fmtTimeShort, dragToClose, queueCard } from "../ui.js";
 
@@ -14,6 +14,8 @@ let sheetFor = null;    // date whose "How was it?" sheet is open
 let addingTag = false;  // the custom tag input is showing
 let showTags = false;   // the tag section of the shower sheet is unfolded
 let gearFor = null;     // item id whose gear picker is open
+let undo = null;        // { date, entries, text, at } for the 4-second Undo bar
+let undoTimer = null;
 
 // Open the log sheet for a day (used by the calendar's door sheet too).
 export function openSheet(date) { sheetFor = date; }
@@ -42,7 +44,7 @@ export function render(root, { state, refresh, go, back }) {
     await put("days", { ...(days[date] || {}), date, entries: newEntries, note: days[date]?.note || "" });
     await refresh();
     if (!wasDeep && state.result.dayResults[date]?.deepClean)
-      queueCard({ emoji: "✨", title: "Deep clean!", text: `Shower and every item done. +${POINTS.deepClean} bonus.` });
+      queueCard({ emoji: "✨", title: "Deep clean!", text: `Shower and every item done. +${POINTS.deepClean} bonus.`, first: true });
   }
   const newEntry = (itemId) => {
     const e = { itemId, loggedAt: new Date().toISOString(), location: null };
@@ -64,6 +66,7 @@ export function render(root, { state, refresh, go, back }) {
     if (showers.length) {
       // Undo: remove the most recent shower entry.
       const last = showers[showers.length - 1];
+      armUndo("Removed the shower");
       return save(entries.filter((e) => e !== last));
     }
     const before = dayRes.points;
@@ -76,8 +79,15 @@ export function render(root, { state, refresh, go, back }) {
   async function addSecondShower() {
     await save([...entries, newEntry(SHOWER_ID)]);
   }
+  // Remember the entries before a tap so the Undo bar can put them back.
+  function armUndo(text) {
+    undo = { date, entries, text, at: Date.now() };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undo = null; if (state.tab === "day") redraw(); }, 4000);
+  }
   async function toggleItem(id) {
     const has = entries.some((e) => e.itemId === id);
+    armUndo(`${has ? "Unchecked" : "Checked"} ${items.find((i) => i.id === id)?.name || "item"}`);
     await save(has ? entries.filter((e) => e.itemId !== id) : [...entries, newEntry(id)]);
   }
   async function setShowerTime(value) {
@@ -149,13 +159,16 @@ export function render(root, { state, refresh, go, back }) {
         ? `${fmtTimeShort(showerTime(showers[0]))}${showers.length > 1 ? " · twice" : ""} · tap for details`
         : "Keeps your streak")),
     h("span.pts", `+${showerItem.points}`));
-  const showerLi = h("li.shower-li", showerBtn);
+  const showerLi = h("li.check-li.shower-li", showerBtn,
+    h("button.gear-btn", { "aria-label": "Shower gear", "aria-expanded": String(gearFor === SHOWER_ID),
+      onclick: () => { gearFor = gearFor === SHOWER_ID ? null : SHOWER_ID; redraw(); } }, "🧴"));
 
   // ---- Light day: a weekly pass for days you can't shower ----
   const rinseEntry = entries.find((e) => e.itemId === RINSE_ID);
   const rinseOk = rinseAllowed(result, date);
   let rinseRow = null;
-  if (!showers.length) {
+  const lateEnough = !isToday || new Date().getHours() >= 18;
+  if (!showers.length && (lateEnough || rinseEntry)) {
     rinseRow = rinseEntry
       ? h("div.rinse-row.small", h("span.grow", dayRes.status === "rinsed" ? "🍃 Light day logged. Reward unlocked, streak held." : "🍃 Light day logged, but one already counted this week."),
           h("button.ghost", { onclick: () => save(entries.filter((e) => e !== rinseEntry)) }, "Undo"))
@@ -287,7 +300,7 @@ export function render(root, { state, refresh, go, back }) {
   const have = new Set(gear.filter((g) => !g.retired).map((g) => g.name.toLowerCase()));
   const showerCats = ["hair", "body", "sponge"];
   const ideas = GEAR_SUGGESTIONS.filter(([n, c]) => showerCats.includes(c) && !have.has(n.toLowerCase())).slice(0, shelf.length < 4 ? 4 - shelf.length : 0);
-  const gearCard = h("div.card.gear-pick",
+  const gearCard = gearFor !== SHOWER_ID ? null : h("div.card.gear-pick",
     h("div.row", h("b.grow", first0 ? `Shower gear · ${picked.length}` : "Shower gear"),
       h("button.ghost", { onclick: () => go("gear") }, shelf.length ? "Manage" : "Scan or add")),
     shelf.length ? null
@@ -302,6 +315,7 @@ export function render(root, { state, refresh, go, back }) {
 
   // ---- Checklist, grouped by when you do it ----
   const gearName = (id) => gear.find((g) => g.id === id)?.name;
+  const lateIds = new Set();
   const itemRow = (item) => {
     const entry = entries.find((e) => e.itemId === item.id);
     const done = !!entry;
@@ -310,14 +324,16 @@ export function render(root, { state, refresh, go, back }) {
     const bits = [];
     if (!isDaily(item)) {
       const d = dueInfo(days, item, date);
-      const when = d.last === date ? "done today" : d.due ? "due" : `next ${d.next === addDays(date, 1) ? "tomorrow" : fmtDate(d.next, { weekday: "short" })}`;
+      const late = d.due && d.next && d.next < date ? Math.round((new Date(date) - new Date(d.next)) / 864e5) : 0;
+      const when = d.last === date ? "done today" : late ? `${late} day${late === 1 ? "" : "s"} late` : d.due ? "due" : `next ${d.next === addDays(date, 1) ? "tomorrow" : fmtDate(d.next, { weekday: "short" })}`;
       bits.push(`${everyLabel(d.every)} · ${when}`);
+      if (late) lateIds.add(item.id);
     }
     if (usedIds.length) bits.push(usedIds.map(gearName).filter(Boolean).join(", "));
     const li = h("li.check-li",
       h("button.check" + (done ? ".done" : ""), { onclick: () => toggleItem(item.id), "aria-pressed": String(done) },
         h("span.box", { "aria-hidden": "true" }, done ? "✓" : ""),
-        h("span.label", item.name, bits.length ? h("span.sub", bits.join(" · ")) : null),
+        h("span.label", item.name, bits.length ? h("span.sub" + (lateIds.has(item.id) && !done ? ".late" : ""), bits.join(" · ")) : null),
         h("span.pts", `+${item.points}`)),
       options.length ? h("button.gear-btn", { "aria-label": `Gear for ${item.name}`, "aria-expanded": String(gearFor === item.id),
         onclick: () => { gearFor = gearFor === item.id ? null : item.id; redraw(); } }, "🧴") : null);
@@ -338,26 +354,32 @@ export function render(root, { state, refresh, go, back }) {
     ["🌅 Morning", others.filter((i) => isDaily(i) && itemSlot(i) === "am")],
     ["🌙 Night", others.filter((i) => isDaily(i) && itemSlot(i) === "pm")],
     ["Anytime", others.filter((i) => isDaily(i) && itemSlot(i) === "any")],
-    ["🔁 Every few days", others.filter((i) => !isDaily(i))],
+    ["🔁 Due", others.filter((i) => !isDaily(i) && (doneIds.has(i.id) || dueInfo(days, i, date).due))],
   ].filter(([, l]) => l.length);
   const list = slots.map(([label, l]) => [
     h("div.slot-head.small", label),
     h("ul.checklist", l.flatMap((i) => [itemRow(i)].flat())),
   ]);
+  // Every-few-days items that aren't due: folded away, still tappable.
+  const notDue = others.filter((i) => !isDaily(i) && !doneIds.has(i.id) && !dueInfo(days, i, date).due);
+  if (notDue.length) list.push(h("details.fold.not-due",
+    h("summary.slot-head.small", `Not due yet · ${notDue.length}`),
+    h("ul.checklist", notDue.flatMap((i) => [itemRow(i)].flat()))));
 
-  // ---- Deep clean: the shower and every item on the list, same day ----
+  // ---- Progress: every item today, with the full routine and deep clean on the way ----
   const deepAll = items.filter((i) => i.active);
-  const deepLeft = deepAll.filter((i) => !entries.some((e) => e.itemId === i.id));
-  let deepCard = null;
-  if (res?.deepClean) {
-    deepCard = h("div.deep-card.done", h("span.deep-emoji", { "aria-hidden": "true" }, "✨"),
-      h("span.grow", h("b", "Deep clean"), h("span.small.block", `Everything done. +${POINTS.deepClean} bonus.`)));
-  } else {
-    deepCard = h("div.deep-card", h("span.deep-emoji", { "aria-hidden": "true" }, "✨"),
-      h("span.grow", h("b", `Deep clean · ${deepLeft.length} left`),
-        h("span.small.block.muted", `Shower and every item${isToday ? " today" : ""}, even the every-few-days ones: +${POINTS.deepClean}.`),
-        deepLeft.length <= 4 ? h("span.small.block", deepLeft.map((i) => i.name).join(", ")) : null));
-  }
+  const deepDone = deepAll.filter((i) => doneIds.has(i.id)).length;
+  const deepLeft = deepAll.filter((i) => !doneIds.has(i.id));
+  const routineLeft = routine.length - doneCount;
+  const progress = h("div.progress-card" + (res?.deepClean ? ".deep" : ""),
+    h("div.row", h("h2.grow", "Routine"), h("b", `${deepDone} of ${deepAll.length}`)),
+    h("div.prog-bar", h("div", { style: `width:${deepAll.length ? (deepDone / deepAll.length) * 100 : 0}%` }),
+      h("span.prog-mark", { "aria-hidden": "true" }, "✨")),
+    h("div.prog-lines.small",
+      h("span", res?.fullRoutine ? `✓ Full routine +${POINTS.fullRoutine}` : `Full routine: ${routineLeft} daily left`),
+      h("span", res?.deepClean ? `✨ Deep clean +${POINTS.deepClean}` : `✨ Deep clean: ${deepLeft.length} left`)),
+    res?.deepClean ? h("p.small.deep-note", "Shower and every item done. That's a deep clean.")
+      : deepLeft.length && deepLeft.length <= 3 ? h("p.small.muted.deep-note", `For a deep clean: ${deepLeft.map((i) => (i.id === SHOWER_ID ? "Shower" : i.name)).join(", ")}`) : null);
 
   // ---- Skin check-in: a photo and a 1–5 rating, about once a week ----
   let skinRow = null;
@@ -378,15 +400,21 @@ export function render(root, { state, refresh, go, back }) {
     kpis,
     h("p.small.muted.streak-note", "🚿 The shower keeps your streak. Everything else adds points."),
     h("ul.checklist", showerLi),
+    ...(isToday ? gear.map((g) => ({ g, ri: replaceInfo(g, date) })).filter((x) => x.ri?.overdue).map(({ g, ri }) =>
+      h("div.replace-row.small",
+        h("span", { "aria-hidden": "true" }, "🔄"),
+        h("span.grow", h("b", `Time to change your ${g.name}`), h("span.block.muted", `${ri.age} days old. Swap it every ${ri.every} days.${g.stock > 0 ? " You have a spare." : ""}`)),
+        h("button.secondary", { onclick: async () => { await put("gear", { ...g, replacedAt: date, ...(g.stock > 0 ? { stock: g.stock - 1 } : {}) }); await refresh(); } }, "Changed it"))) : []),
+    gearCard,
     after,
     rinseRow,
-    gearCard,
-    h("div.row.section-head", h("h2.grow", "Routine"),
-      h("span.small.muted", `${doneCount} of ${routine.length}${res?.fullRoutine ? ` · full routine +${POINTS.fullRoutine}` : ""}`)),
-    deepCard,
+    progress,
     ...list.flat(),
     ...(skinRow || []),
     sheet,
+    undo && undo.date === date && Date.now() - undo.at < 4000 ? h("div.undo-bar", { role: "status" },
+      h("span.grow", undo.text),
+      h("button.ghost", { onclick: async () => { const back = undo.entries; undo = null; clearTimeout(undoTimer); await save(back); } }, "Undo")) : null,
   ].filter(Boolean));
 
   // Home's "🚿 Log" button: log the shower as soon as this screen opens.
@@ -400,8 +428,11 @@ export function render(root, { state, refresh, go, back }) {
     const gained = (res ? res.points : 0) - celebrate.before;
     celebrate = null;
     showerBtn.classList.add("pop");
-    for (let i = 0; i < 8; i++) {
-      showerLi.append(h("span.bubble", { style: `left:${15 + Math.random() * 70}%; animation-delay:${i * 0.07}s` }));
+    const confetti = settings.fx?.fx_confetti && (settings.shopBought || []).includes("fx_confetti");
+    for (let i = 0; i < (confetti ? 16 : 8); i++) {
+      showerLi.append(confetti
+        ? h("span.confetti", { style: `left:${5 + Math.random() * 90}%; animation-delay:${i * 0.04}s; background:hsl(${Math.random() * 360},90%,60%)` })
+        : h("span.bubble", { style: `left:${15 + Math.random() * 70}%; animation-delay:${i * 0.07}s` }));
     }
     showerLi.append(h("div.float-points", `+${gained}`));
   } else {

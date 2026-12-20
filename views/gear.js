@@ -4,7 +4,7 @@
 
 import { GEAR_CATEGORIES, GEAR_SUGGESTIONS } from "../config.js";
 import { put, del } from "../db.js";
-import { addDays, spending, gearItems, runOutDate } from "../scoring.js";
+import { addDays, spending, gearItems, runOutDate, gearLife, todayKey, replaceInfo, REPLACE_DEFAULTS } from "../scoring.js";
 import { scanBarcode } from "../scanner.js";
 import { lookupBarcode } from "../lookup.js";
 import { displayCode } from "../barcode.js";
@@ -188,7 +188,7 @@ export function render(root, ctx) {
       h("span.grow",
         h("b", g.name, g.usual && !g.retired ? h("span.usual", " ★") : null),
         h("span.small.muted.block", [g.brand, g.size, `${uses} use${uses === 1 ? "" : "s"}`, sp.count ? fmtMoney(sp.total) : null].filter(Boolean).join(" · "))),
-      stockPill(g),
+      replaceInfo(g, state.today)?.overdue ? h("span.pill.low", "change it") : stockPill(g),
       h("span.chev", { "aria-hidden": "true" }, open ? "⌃" : "⌄"));
     if (!open) return h("li", head);
 
@@ -213,10 +213,25 @@ export function render(root, ctx) {
           } }, "Save purchase"),
           h("button.ghost", { onclick: () => { restockFor = null; busy = ""; redraw(); } }, "Cancel")));
     }
+    // Used it up: remember the date, so "how long it lasted" ends here.
     const finish = async () => {
-      if (g.stock > 0) await save({ ...g, stock: g.stock - 1, low: false });
-      else await save({ ...g, retired: true, low: false });
+      const finished = [...(g.finished || []), todayKey()];
+      if (g.stock > 0) await save({ ...g, stock: g.stock - 1, low: false, finished });
+      else await save({ ...g, retired: true, low: false, finished });
     };
+    const life = gearLife(g, state.data.days, state.today);
+    const md = (k) => fmtDate(k, { month: "short", day: "numeric" });
+    const lifeCard = life.bottles.length ? h("div.life",
+      h("div.life-kpis",
+        h("div", h("b", life.avgDays ? `${life.avgDays} d` : "—"), h("span", "one lasts")),
+        h("div", h("b", life.avgUses ?? (life.totalUses || "—")), h("span", life.avgUses ? "uses each" : "uses so far")),
+        h("div", h("b", life.perUse ? fmtMoney(life.perUse) : "—"), h("span", "per use"))),
+      h("ul.life-list", [...life.bottles].reverse().map((b) => h("li.row",
+        h("span.grow", `${md(b.start)} → ${b.open ? "now" : md(b.end)}`, h("span.small.muted.block",
+          `${b.days} day${b.days === 1 ? "" : "s"} · ${b.uses} use${b.uses === 1 ? "" : "s"}${b.open ? " so far" : ""}`)),
+        h("b", b.perUse ? `${fmtMoney(b.perUse)}/use` : b.price ? fmtMoney(b.price) : "—")))),
+      h("p.small.muted", { style: "margin:4px 0 0" }, "Each purchase starts a new one. It ends at the next purchase, or when you tap Used it up."))
+      : h("p.small.muted", "Add a purchase with ＋ Bought to see how long each one lasts and what it costs per use.");
     const detail = h("div.inv-detail",
       h("div.row",
         h("input.grow", { type: "text", value: g.name, "aria-label": "Gear name",
@@ -232,6 +247,19 @@ export function render(root, ctx) {
         sp.perUse ? ` · ${fmtMoney(sp.perUse)} per use` : "",
         sp.lasts ? ` · lasts ~${sp.lasts} days` : "",
         runOut(g) && !g.retired ? ` · runs out ~${fmtDate(runOut(g), { month: "short", day: "numeric" })}` : "") : null,
+      (() => {
+        // Replace reminder: on by default for loofahs and sponges.
+        const ri = replaceInfo(g, state.today);
+        const every = g.replaceEvery ?? REPLACE_DEFAULTS[g.category] ?? 0;
+        const input = h("input", { type: "number", inputmode: "numeric", min: "0", max: "365", value: String(every || ""), placeholder: "off",
+          "aria-label": "Replace every how many days", onchange: (e) => save({ ...g, replaceEvery: Math.max(0, parseInt(e.target.value, 10) || 0) }) });
+        return g.retired ? null : h("div.replace-set.small",
+          h("span", "🔄 Replace every"), input, h("span", "days"),
+          ri ? h("span.grow.muted", ri.overdue ? `· ${ri.age} days old, time for a new one` : `· next ${fmtDate(ri.due, { month: "short", day: "numeric" })}`) : h("span.grow.muted", "· off"),
+          ri ? h("button.secondary", { onclick: () => save({ ...g, replacedAt: todayKey(), ...(g.stock > 0 ? { stock: g.stock - 1 } : {}) }) }, "Changed it") : null);
+      })(),
+      h("div.small.muted", "How long it lasts"),
+      lifeCard,
       h("div.small.muted", "Used for"),
       h("div.chips", items.filter((i) => i.active).map((i) => {
         const on = gearItems(g, items).includes(i.id);

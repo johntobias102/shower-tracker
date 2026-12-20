@@ -57,7 +57,11 @@ export const DEFAULT_SETTINGS = {
   reminderDone: false,    // hides the week-1 reminder card on Home
   showUpcoming: false,    // calendar shows future days' rewards
   recapDismissed: null,   // last Sunday whose weekly recap was closed
-  inboxReadAt: null,      // ISO time the inbox was last opened
+  inboxReadAt: null,      // before 1.10: the date the inbox was last opened
+  inboxSeen: null,        // keys of inbox items you've seen
+  shopBought: [],         // ids from SHOP that you've unlocked
+  fx: {},                 // { fx_confetti: true } effects switched on
+  yearGoals: {},          // { "2027": 300 } showers you're aiming for that year
   customTags: [],         // [{ id, label }] tags the user adds in the log sheet
   editWindowBumped: false, // one-time move from the old default of 2 days to 3
 };
@@ -116,7 +120,9 @@ export const BADGES = [
   { id: "ears_club",      emoji: "👂", tier: "rare",      name: "Clean Ears Club", rule: "10 ear cleans" },
   { id: "groundskeeper",  emoji: "🍆", tier: "rare",      name: "Groundskeeper",   rule: "10 landscaping sessions" },
   { id: "deep_clean",     emoji: "✨", tier: "epic",      name: "Deep Clean",      rule: "Shower and every checklist item in one day" },
+  { id: "squeaky",        emoji: "💫", tier: "epic",      name: "Squeaky Clean",   rule: "5 deep cleans" },
   { id: "spotless",       emoji: "💎", tier: "legendary", name: "Spotless",        rule: "10 deep cleans" },
+  { id: "deep_month",     emoji: "🧽", tier: "legendary", name: "Deep Month",      rule: "4 deep cleans in one month" },
   { id: "skin_diary",     emoji: "📸", tier: "common",    name: "Skin Diary",      rule: "4 weekly skin check-ins" },
   { id: "hundred",        emoji: "🏆", tier: "epic",      name: "Hundred Club",    rule: "100 lifetime showers" },
   { id: "polar_bear",     emoji: "🥶", tier: "epic",      name: "Polar Bear",      rule: "10 cold finishes" },
@@ -141,7 +147,7 @@ export const BADGES = [
 ];
 
 // Badges that can be earned again; the Badges screen shows "×N".
-export const REPEATABLE = ["full_house", "perfect_month", "double_dip", "live_here", "speed_logger", "full_send", "clean_xmas", "new_year"];
+export const REPEATABLE = ["full_house", "perfect_month", "double_dip", "live_here", "speed_logger", "full_send", "clean_xmas", "new_year", "deep_clean"];
 
 // ---------- Shower rating tags (optional, after logging) ----------
 export const TAGS = [
@@ -252,3 +258,14 @@ function monthEvent(y, m) {
 export const EVENTS = [];
 for (let y = 2026; y <= 2030; y++) for (let m = 1; m <= 12; m++) EVENTS.push(monthEvent(y, m));
 export const eventFor = (date) => EVENTS.find((e) => date >= e.start && date <= e.days[e.days.length - 1].date);
+
+// Points shop: cosmetic unlocks paid from the spendable balance (lifetime
+// points minus what you've bought). Levels still use lifetime points.
+export const SHOP = [
+  { id: "theme_sunset",   kind: "theme", emoji: "🌅", name: "Sunset theme",   text: "Peach to pink gradient.",          cost: 1500 },
+  { id: "theme_mint",     kind: "theme", emoji: "🌿", name: "Mint theme",     text: "Fresh teal and green.",            cost: 1500 },
+  { id: "theme_grape",    kind: "theme", emoji: "🍇", name: "Grape theme",    text: "Deep purple.",                     cost: 2500 },
+  { id: "theme_midnight", kind: "theme", emoji: "🌌", name: "Midnight theme", text: "Near-black with violet glow.",     cost: 4000 },
+  { id: "fx_confetti",    kind: "fx",    emoji: "🎊", name: "Confetti",       text: "Confetti instead of bubbles when you log a shower.", cost: 2000 },
+  { id: "fx_gold",        kind: "fx",    emoji: "🥇", name: "Gold checks",    text: "Checked items turn gold.",         cost: 3000 },
+];

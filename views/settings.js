@@ -1,11 +1,11 @@
 // views/settings.js — iPhone-style settings: a main list with pages for the
 // checklist (and each item), appearance, rules, reminder, backup and about.
 
-import { APP_NAME, POINTS, SHOWER_ID } from "../config.js";
+import { APP_NAME, POINTS, SHOWER_ID, SHOP } from "../config.js";
 import { put, setSetting, resetAll } from "../db.js";
 import { exportBackup, validateBackup, importBackup } from "../backup.js";
 import { h, fmtDate } from "../ui.js";
-import { itemSlot, itemEvery, everyLabel } from "../scoring.js";
+import { itemSlot, itemEvery, everyLabel, itemStreak } from "../scoring.js";
 
 let page = "main";        // main | checklist | item | look | rules | reminder | backup | about
 let itemId = null;        // the item open on the item page
@@ -67,6 +67,7 @@ export function render(root, ctx) {
   // ---------- Main list ----------
   function main() {
     const active = items.filter((i) => i.active).length;
+    const backupOld = !settings.lastExportAt || (Date.now() - new Date(settings.lastExportAt)) / 864e5 > 30;
     return [
       ctx.back ? nav("Back", ctx.back) : null,
       h("h1.ios-title", "Settings"),
@@ -76,7 +77,7 @@ export function render(root, ctx) {
         row({ icon: ["📜", "#ff9500"], label: "Log", onclick: () => ctx.go("log") }),
       ]),
       section("Display", [
-        row({ icon: ["🎨", "#5856d6"], label: "Appearance", value: { auto: "Auto", light: "Light", dark: "Dark" }[settings.theme || "auto"], onclick: () => open("look") }),
+        row({ icon: ["🎨", "#5856d6"], label: "Appearance", value: { auto: "Auto", light: "Light", dark: "Dark" }[settings.theme || "auto"] || SHOP.find((i) => i.id === "theme_" + settings.theme)?.name.replace(" theme", ""), onclick: () => open("look") }),
         row({ icon: ["🎁", "#ff2d55"], label: "Show upcoming rewards", right: toggle(!!settings.showUpcoming, (v) => saveSetting("showUpcoming", v), "Show upcoming rewards") }),
       ], "Off keeps future calendar rewards a surprise."),
       section("Routine", [
@@ -84,7 +85,8 @@ export function render(root, ctx) {
         row({ icon: ["⏰", "#ff3b30"], label: "Daily reminder", value: fmt12(settings.reminderTime), onclick: () => open("reminder") }),
       ]),
       section("Data", [
-        row({ icon: ["☁️", "#30b0c7"], label: "Backup", value: settings.lastExportAt ? fmtDate(settings.lastExportAt.slice(0, 10)) : "Never", onclick: () => open("backup") }),
+        row({ icon: ["☁️", backupOld ? "#ff9500" : "#30b0c7"], label: "Backup", sub: backupOld ? "Over 30 days old. Export a fresh one." : null,
+          value: settings.lastExportAt ? fmtDate(settings.lastExportAt.slice(0, 10)) : "Never", onclick: () => open("backup") }),
         row({ icon: ["🔍", "#8e8e93"], label: "Product lookup", right: toggle(!!settings.productLookup, (v) => saveSetting("productLookup", v), "Product lookup for scanned barcodes") }),
       ], "Product lookup sends only a scanned barcode number to Open Beauty Facts to fill in the name and brand. Nothing else leaves this phone."),
       section(null, [row({ icon: ["ℹ️", "#8e8e93"], label: "About", onclick: () => open("about") })]),
@@ -153,6 +155,13 @@ export function render(root, ctx) {
           h("input.ios-input.ios-num", { type: "number", inputmode: "numeric", min: "0", value: String(item.points), "aria-label": "Points",
             onchange: (e) => saveItem({ ...item, points: Math.max(0, parseInt(e.target.value, 10) || 0) }) })),
       ], isShower ? "Built in. The shower keeps your streak, so it's daily and can't be hidden." : null),
+      (() => {
+        const st = itemStreak(state.data.days, item, state.today);
+        return section("Streak", [
+          row({ label: "Current", value: `${st.current} ${st.unit === "days" ? "days" : "on time in a row"}` }),
+          row({ label: "Best", value: `${st.best} ${st.unit === "days" ? "days" : "on time in a row"}` }),
+        ], n === 1 ? null : `On time means no more than ${n} days apart.`);
+      })(),
       isShower ? null : [
         section("How often", [
           FREQS.map((f) => row({ label: freqName(f), check: n === f && !customOpen, onclick: () => setEvery(f) })),
@@ -185,6 +194,11 @@ export function render(root, ctx) {
       section(null, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, label]) =>
         row({ label, check: t === v, onclick: () => saveSetting("theme", v) })),
         "Light is bright blue, Dark is deep blue. Auto follows your phone."),
+      section("From the shop", [
+        ...SHOP.filter((i) => i.kind === "theme" && (settings.shopBought || []).includes(i.id)).map((i) =>
+          row({ label: `${i.emoji} ${i.name.replace(" theme", "")}`, check: t === i.id.replace("theme_", ""), onclick: () => saveSetting("theme", i.id.replace("theme_", "")) })),
+        row({ label: "🛍️ Points shop", onclick: () => ctx.go("shop") }),
+      ], "Unlock more themes with points. Spending never lowers your level."),
     ];
   }
 

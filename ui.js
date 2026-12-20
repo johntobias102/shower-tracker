@@ -42,8 +42,8 @@ export const fmtMoney = (n, short = false) =>
 const queue = [];
 let showing = false;
 
-export function queueCard(card /* { emoji, title, text } */) {
-  queue.push(card);
+export function queueCard(card /* { emoji, title, text, first } */) {
+  if (card.first) queue.unshift(card); else queue.push(card);
   if (!showing) showNext();
 }
 

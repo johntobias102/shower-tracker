@@ -100,7 +100,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     dayResults, totalPoints: 0, currentStreak: 0, longestStreak: 0,
     shields: SHIELDS.start, badgeDates, level: levelFor(0),
     realRun: 0, badgeCounts: {}, levelHistory: [], events: eventResults, ratedCount: 0, ratingSum: 0, tagCounts: {}, gearUse: {}, gearLast: {},
-    rinseDates: [], shieldDates: [], progress: {}, totalShowers: 0, moodCounts: {}, tempCounts: {}, minutesList: [],
+    rinseDates: [], shieldDates: [], deepDates: [], progress: {}, totalShowers: 0, moodCounts: {}, tempCounts: {}, minutesList: [],
   };
   if (!keys.length) return result;
 
@@ -110,6 +110,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
   let prevStatus = null, prevBroke = false;
   let total = 0, totalShowers = 0, nightShowers = 0, morningShowers = 0;
   let fullRun = 0, teethRun = 0, shaveCount = 0, earsCount = 0, groomCount = 0, deepCount = 0;
+  const deepDates = [], deepByMonth = {};
   let ratedCount = 0, ratingSum = 0;
   let punctualRun = 0, lastHour = null, prevWasShower = false, lastLevel = 1;
   const badgeCounts = {};
@@ -248,7 +249,12 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     if (done.has("shave")) shaveCount += 1;
     if (done.has("ears")) earsCount += 1;
     if (done.has("groom")) groomCount += 1;
-    if (deepClean) { deepCount += 1; count("deep_clean", key); }
+    if (deepClean) {
+      deepCount += 1; count("deep_clean", key); deepDates.push(key);
+      const m = key.slice(0, 7); deepByMonth[m] = (deepByMonth[m] || 0) + 1;
+      if (deepByMonth[m] >= 4) earn("deep_month", key);
+    }
+    if (deepCount >= 5) earn("squeaky", key);
     if (groomCount >= 10) earn("groundskeeper", key);
     if (deepCount >= 10) earn("spotless", key);
     if (totalShowers >= 1) earn("first_rinse", key);
@@ -287,7 +293,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     realRun,          // real shower days in a row toward the next shield
     level: levelFor(total),
     ratedCount, ratingSum, tagCounts, gearUse, gearLast, totalShowers,
-    badgeCounts, levelHistory, rinseDates, shieldDates, moodCounts, tempCounts, minutesList,
+    badgeCounts, levelHistory, rinseDates, shieldDates, moodCounts, tempCounts, minutesList, deepDates,
   });
 
   // Progress toward badges not yet earned: [have, need]. Streak badges use the current streak.
@@ -302,7 +308,8 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     polar_bear: [coldCount, 10], concert_hall: [tagCounts.singing || 0, 10], critic: [ratedCount, 30],
     gearhead: [gear.filter((g) => !g.retired).length, 5], loyal: [maxGear, 30], punctual: [punctualRun, 7],
     steam_room: [tempCounts.hot || 0, 10], speedrun: [shortCount, 10], mood_ring: [Object.keys(moodCounts).length, 6],
-    diarist: [noteCount, 10],
+    diarist: [noteCount, 10], deep_clean: [deepCount, 1], squeaky: [deepCount, 5], spotless: [deepCount, 10],
+    deep_month: [deepByMonth[today.slice(0, 7)] || 0, 4], groundskeeper: [groomCount, 10],
   };
   if (curEv && curEv.doorsBadge) p[curEv.doorsBadge.id] = [curEr.doors, curEv.doorsBadge.need];
   if (curEv && curEv.starsBadge) p[curEv.starsBadge.id] = [curEr.stars, curEv.days.length];
@@ -455,4 +462,100 @@ export function runOutDate(g, lasts) {
   const buys = [...(g.purchases || [])].sort((a, b) => (a.date < b.date ? -1 : 1));
   if (!lasts || !buys.length) return null;
   return addDays(buys[buys.length - 1].date, lasts * (1 + (g.stock || 0)));
+}
+
+// ---------- Item streaks ----------
+// On-time completions in a row. Daily items: days in a row. Every-N items: times
+// in a row with no more than N days between them. The current run is alive while
+// the item isn't overdue (today still counts as a chance).
+export function itemStreak(days, item, today) {
+  const n = itemEvery(item);
+  const dates = Object.keys(days).filter((k) => k <= today && (days[k].entries || []).some((e) => e.itemId === item.id)).sort();
+  let run = 0, best = 0, prev = null;
+  for (const k of dates) {
+    run = prev && addDays(prev, n) >= k ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = k;
+  }
+  const alive = prev && addDays(prev, n) >= today;
+  return { current: alive ? run : 0, best, unit: n === 1 ? "days" : "times" };
+}
+
+// ---------- How long gear lasts ----------
+// Each purchase starts a new bottle (or pack). It ends at the next purchase, or
+// earlier if "Used it up" was tapped (g.finished dates). Uses are logged entries
+// that list the gear. The last bottle is open until it's used up.
+export function gearLife(g, days, today) {
+  const buys = [...(g.purchases || [])].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const finished = [...(g.finished || [])].sort();
+  const useDates = [];
+  for (const [k, d] of Object.entries(days)) {
+    if (k > today) continue;
+    for (const e of d.entries || []) if ((e.gear || []).includes(g.id)) useDates.push(k);
+  }
+  const bottles = buys.map((b, i) => {
+    const next = buys[i + 1]?.date || null;
+    const fin = finished.find((f) => f >= b.date && (!next || f <= next)) || null;
+    const end = fin || next;
+    const open = !end;
+    const stop = end || today;
+    const uses = useDates.filter((k) => k >= b.date && (open ? k <= stop : k < stop)).length;
+    const lasted = Math.max(1, Math.round((parseKey(stop) - parseKey(b.date)) / 864e5));
+    const price = Number(b.price) || 0;
+    return { start: b.date, end, open, price, uses, days: lasted, perUse: uses && price ? price / uses : null };
+  });
+  const done = bottles.filter((b) => !b.open);
+  const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const priced = bottles.filter((b) => b.perUse);
+  return {
+    bottles,
+    totalUses: useDates.length,
+    avgDays: done.length ? Math.round(avg(done.map((b) => b.days))) : null,
+    avgUses: done.length ? Math.round(avg(done.map((b) => b.uses))) : null,
+    perUse: priced.length ? priced.reduce((a, b) => a + b.price, 0) / priced.reduce((a, b) => a + b.uses, 0) : null,
+  };
+}
+
+// Cost of what you actually used in [start, end]: each bottle's price spread
+// evenly over the days it lasted (an open bottle over its expected life).
+export function usedCost(gear, days, start, end, today) {
+  const out = { total: 0, byCategory: {} };
+  for (const g of gear) {
+    const life = gearLife(g, days, today);
+    for (const b of life.bottles) {
+      const span = b.open ? Math.max(b.days, life.avgDays || 30) : b.days;
+      const bEnd = addDays(b.start, span - 1);
+      const from = b.start > start ? b.start : start;
+      const to = bEnd < end ? bEnd : end;
+      if (to < from) continue;
+      const overlap = Math.round((parseKey(to) - parseKey(from)) / 864e5) + 1;
+      const cost = (b.price * overlap) / span;
+      out.total += cost;
+      out.byCategory[g.category] = (out.byCategory[g.category] || 0) + cost;
+    }
+  }
+  return out;
+}
+
+// ---------- Points shop ----------
+// Lifetime points never go down; the shop spends from a separate balance.
+export function pointsBalance(totalPoints, bought = [], shop = []) {
+  const cost = (id) => shop.find((s) => s.id === id)?.cost || 0;
+  return totalPoints - bought.reduce((a, id) => a + cost(id), 0);
+}
+
+// ---------- Replace reminders: loofahs and anything else with a shelf life ----------
+// Loofahs and sponges hold bacteria, so the usual advice is a new one every 3–4
+// weeks. g.replaceEvery overrides the default (0 turns it off). The clock starts
+// at the latest of: added, bought, or "Changed it" (g.replacedAt).
+export const REPLACE_DEFAULTS = { sponge: 28 };
+export function replaceInfo(g, today) {
+  const every = g.replaceEvery ?? REPLACE_DEFAULTS[g.category] ?? 0;
+  if (!every || g.retired) return null;
+  const since = [g.replacedAt, (g.addedAt || "").slice(0, 10), ...(g.purchases || []).map((p) => p.date)]
+    .filter((d) => d && d <= today).sort().pop();
+  if (!since) return null;
+  const due = addDays(since, every);
+  const age = Math.round((parseKey(today) - parseKey(since)) / 864e5);
+  return { every, since, due, age, overdue: due <= today, soon: due > today && due <= addDays(today, 3) };
 }

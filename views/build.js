@@ -21,7 +21,7 @@ function monthState(state, first) {
   const er = (ev && result.events[ev.id]) || { doors: 0, stars: 0, days: {} };
   const editable = editableDays(state);
   const firstLogged = Object.keys(result.dayResults).sort()[0] || today;
-  const states = [], stars = [];
+  const states = [], stars = [], gold = [];
   let done = 0, gaps = 0;
   (ev ? ev.days : []).forEach((d) => {
     const r = er.days[d.date] || {};
@@ -35,10 +35,10 @@ function monthState(state, first) {
     else s = "gap";
     if (s === "done" || s === "dim") done++;
     if (s === "gap") gaps++;
-    states.push(s); stars.push(!!r.star);
+    states.push(s); stars.push(!!r.star); gold.push(!!result.dayResults[d.date]?.deepClean);
   });
   const m = parseKey(first).getMonth() + 1;
-  return { ev, er, m, states, stars, done, gaps, total: states.length, full: ev && er.doors === states.length };
+  return { ev, er, m, states, stars, gold, done, gaps, total: states.length, full: ev && er.doors === states.length };
 }
 
 export function render(root, ctx) {
@@ -55,7 +55,7 @@ export function render(root, ctx) {
   // ---- The scene ----
   const canvas = h("canvas.scene", { width: SIZE, height: SIZE, role: "img",
     "aria-label": `${scene.name}: ${ms.done} of ${ms.total} pieces placed${ms.gaps ? `, ${ms.gaps} gaps` : ""}` });
-  drawScene(canvas, ms.m, { states: ms.states, stars: ms.stars, full: ms.full, peek, size: SIZE });
+  drawScene(canvas, ms.m, { states: ms.states, stars: ms.stars, gold: ms.gold, full: ms.full, peek, size: SIZE });
   canvas.addEventListener("click", (e) => {
     const box = canvas.getBoundingClientRect();
     const i = spotAt(ms.m, ms.total, ((e.clientX - box.left) / box.width) * SIZE, ((e.clientY - box.top) / box.height) * SIZE, SIZE);
@@ -69,7 +69,7 @@ export function render(root, ctx) {
   if (pi >= 0) {
     const d = ms.ev.days[pi], st = ms.states[pi];
     const text = {
-      done: `${d.reward} placed${ms.stars[pi] ? " · ✨ twist done" : ""}`,
+      done: `${d.reward} placed${ms.gold[pi] ? " · 🌟 deep clean" : ""}${ms.stars[pi] ? " · ✨ twist done" : ""}`,
       dim: `${d.reward} placed faded (${state.result.dayResults[d.date]?.status === "rinsed" ? "light day" : "shield"})`,
       gap: "Missed. This spot stays empty.",
       open: `${d.reward} goes here when you log this day's shower.`,
@@ -89,7 +89,7 @@ export function render(root, ctx) {
     const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#38bdf8"); g.addColorStop(1, "#1d4ed8");
     x.fillStyle = g; x.fillRect(0, 0, W, H);
     const pic = document.createElement("canvas"); pic.width = 960; pic.height = 960;
-    drawScene(pic, ms.m, { states: ms.states, stars: ms.stars, full: ms.full, peek: false, size: 960 });
+    drawScene(pic, ms.m, { states: ms.states, stars: ms.stars, gold: ms.gold, full: ms.full, peek: false, size: 960 });
     x.save(); x.beginPath(); x.roundRect ? x.roundRect(60, 200, 960, 960, 40) : x.rect(60, 200, 960, 960); x.clip(); x.drawImage(pic, 60, 200); x.restore();
     x.fillStyle = "#fff"; x.textAlign = "center";
     x.font = '700 64px -apple-system, system-ui, sans-serif'; x.fillText(`${scene.name}`, W / 2, 110);
@@ -109,7 +109,7 @@ export function render(root, ctx) {
       if (f.slice(0, 7) < firstLogged.slice(0, 7)) break;
       const g = monthState(state, f);
       const mini = h("canvas.scene", { width: 360, height: 360 });
-      drawScene(mini, g.m, { states: g.states, stars: g.stars, full: g.full, size: 360 });
+      drawScene(mini, g.m, { states: g.states, stars: g.stars, gold: g.gold, full: g.full, size: 360 });
       gallery.push(h("button.gal-item", { onclick: () => { offset = o; picked = null; redraw(); window.scrollTo(0, 0); } },
         mini,
         h("b", parseKey(f).toLocaleDateString(undefined, { month: "short", year: "numeric" })),

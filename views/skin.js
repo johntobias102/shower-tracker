@@ -5,6 +5,7 @@ import { put, del } from "../db.js";
 import { h, fmtDate } from "../ui.js";
 
 const form = { photo: null, rating: 0, note: "" }; // survives re-renders
+let pair = null; // [beforeId, afterId] picked for the compare card
 let urls = [];                                       // object URLs to free on the next render
 
 // Shrink a photo to about 1080 px on the long side, as JPEG.
@@ -76,6 +77,33 @@ export function render(root, ctx) {
     trend.append(box);
   }
 
+  // ---- Compare: first vs latest photo (or any two), with a slider ----
+  const withPhoto = series.filter((c) => c.photo);
+  let compare = null;
+  if (withPhoto.length >= 2) {
+    const ids = withPhoto.map((c) => c.id);
+    if (!pair || !ids.includes(pair[0]) || !ids.includes(pair[1])) pair = [ids[0], ids[ids.length - 1]];
+    const [a, b] = pair.map((id) => withPhoto.find((c) => c.id === id));
+    const label = (c) => `${fmtDate(c.date, { month: "short", day: "numeric", year: "numeric" })} · ${c.rating}/5`;
+    const pick = (n) => {
+      const sel = h("select", { "aria-label": n ? "After photo" : "Before photo", onchange: (e) => { pair[n] = e.target.value; redraw(); } },
+        withPhoto.map((c) => h("option", { value: c.id }, label(c))));
+      sel.value = pair[n];
+      return sel;
+    };
+    const top = h("div.cmp-top", h("img", { src: objectURL(b.photo), alt: "After" }));
+    const slider = h("input.cmp-range", { type: "range", min: "0", max: "100", value: "50", "aria-label": "Slide between photos",
+      oninput: (e) => { top.style.clipPath = `inset(0 0 0 ${e.target.value}%)`; line.style.left = e.target.value + "%"; } });
+    const line = h("div.cmp-line");
+    top.style.clipPath = "inset(0 0 0 50%)";
+    compare = h("div.card.stack",
+      h("b", "Compare"),
+      h("div.cmp-picks", h("div", h("div.small.muted", "Before"), pick(0)), h("div", h("div.small.muted", "After"), pick(1))),
+      h("div.cmp", h("img", { src: objectURL(a.photo), alt: "Before" }), top, line),
+      slider,
+      h("div.small.muted", `${Math.round((new Date(b.date) - new Date(a.date)) / 864e5)} days apart · rating ${a.rating} → ${b.rating}`));
+  }
+
   root.append(...[
     ctx.back ? h("button.ghost.back", { onclick: ctx.back }, "‹ Back") : null,
     h("h1", "Skin"),
@@ -91,6 +119,7 @@ export function render(root, ctx) {
           h("button", { "aria-pressed": String(form.rating === n), onclick: () => { form.rating = n; redraw(); } }, n)))),
       h("textarea", { placeholder: "Note (optional)", oninput: (e) => { form.note = e.target.value; } }, form.note),
       h("button", { onclick: save }, "Save check-in")),
+    compare,
     trend,
     checks.length ? h("h2", "Timeline") : null,
     checks.length ? h("ul.timeline", checks.map((c) =>

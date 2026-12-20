@@ -295,8 +295,8 @@ export function scenePieces(m, count) {
 
 // Draw a scene. states[i] per day: "done" | "dim" (shield or light day) | "gap"
 // (missed) | "open" (today or still editable) | "future". stars[i]: twist done.
-// full: every day logged (adds the topper). peek: show future pieces faintly.
-export function drawScene(canvas, m, { states, stars = [], full = false, peek = false, size = 1000 } = {}) {
+// gold[i]: a deep clean day (gold glow). full: every day logged (adds the topper). peek: show future pieces faintly.
+export function drawScene(canvas, m, { states, stars = [], gold = [], full = false, peek = false, size = 1000 } = {}) {
   const sc = sceneFor(m);
   const x = canvas.getContext("2d");
   x.save();
@@ -318,6 +318,12 @@ export function drawScene(canvas, m, { states, stars = [], full = false, peek = 
     if (!p) return;
     const r = p.s * 0.55;
     if (st === "done" || st === "dim") {
+      if (gold[i]) {
+        // Deep clean day: the piece sits on a gold glow.
+        const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.35);
+        g.addColorStop(0, "rgba(253,224,71,.95)"); g.addColorStop(1, "rgba(253,224,71,0)");
+        x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, r * 1.35, 0, Math.PI * 2); x.fill();
+      }
       x.globalAlpha = st === "dim" ? 0.4 : 1;
       emoji(p.e, p.s); x.fillText(p.e, p.x, p.y);
       x.globalAlpha = 1;

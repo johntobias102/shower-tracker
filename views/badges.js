@@ -3,13 +3,15 @@
 // Earned ones are in color with a tier ring; locked ones are gray with a ring
 // that fills as you get closer. Tap any badge for a sheet with the details.
 
-import { BADGES, REPEATABLE } from "../config.js";
+import { BADGES, REPEATABLE, SHOP } from "../config.js";
+import { pointsBalance } from "../scoring.js";
 import { h, fmtDate, fmtNum, dragToClose } from "../ui.js";
 
 const GROUPS = [
   { name: "Streaks", ids: ["three_peat", "week_clean", "fortnight", "monthly", "century", "shield_saver", "rinse_saver", "comeback_kid", "punctual"] },
   { name: "Showers", ids: ["first_rinse", "hundred", "double_dip", "live_here", "early_bird", "morning_person", "night_owl", "polar_bear", "steam_room", "speedrun", "speed_logger"] },
-  { name: "Routine", ids: ["full_send", "routine_machine", "pearly_whites", "smooth", "ears_club", "skin_diary"] },
+  { name: "Deep clean", ids: ["deep_clean", "squeaky", "spotless", "deep_month"] },
+  { name: "Routine", ids: ["full_send", "routine_machine", "pearly_whites", "smooth", "ears_club", "groundskeeper", "skin_diary"] },
   { name: "Journal", ids: ["critic", "concert_hall", "mood_ring", "diarist"] },
   { name: "Gear", ids: ["gearhead", "loyal"] },
   { name: "Calendar & holidays", ids: ["full_house", "perfect_month", "fresh_start", "perfect_jan", "clean_xmas", "new_year"] },
@@ -113,7 +115,9 @@ export function render(root, ctx) {
         h("div.collected", h("b", `${earnedCount}`), h("span", `of ${BADGES.length}`))),
       h("div.level-bar", { role: "progressbar", "aria-valuenow": Math.round(pct), "aria-valuemin": 0, "aria-valuemax": 100 },
         h("div", { style: `width:${pct}%` })),
-      h("div.small.muted", `${fmtNum(totalPoints)} points · ${fmtNum(level.next - totalPoints)} to level ${level.level + 1}`)),
+      h("div.small.muted", `${fmtNum(totalPoints)} points · ${fmtNum(level.next - totalPoints)} to level ${level.level + 1}`),
+      h("button.secondary.shop-link", { onclick: () => ctx.go("shop") },
+        `🛍️ Points shop · ${fmtNum(pointsBalance(totalPoints, state.data.settings.shopBought || [], SHOP))} to spend`)),
     h("div.seg", { style: "margin:12px 0 4px" }, [["grid", "Collection"], ["list", "List"]].map(([id, label]) =>
       h("button", { "aria-pressed": String(mode === id), onclick: () => { mode = id; redraw(); } }, label))),
     mode === "list" ? [

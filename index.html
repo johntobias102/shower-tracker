@@ -17,8 +17,8 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
-  <!-- Apply a forced Light/Dark theme before the first paint (no flash). -->
-  <script>try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <!-- Apply a chosen theme before the first paint (no flash). -->
+  <script>try { var t = localStorage.getItem("theme"); if (t && t !== "auto") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body>
   <main id="view" aria-live="polite"></main>
