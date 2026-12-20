@@ -200,6 +200,12 @@ async function start() {
     if (main && main.name === "Shower") await put("items", { ...main, name: "Routine" });
     await setSetting("routineRenamed", true);
   }
+  // One time: Shower is a checklist item again (feedback F1). Undo the rename above.
+  if (!s.showerItemBack) {
+    const main = (await loadAll()).items.find((i) => i.id === "shower");
+    if (main && main.name === "Routine") await put("items", { ...main, name: "Shower" });
+    await setSetting("showerItemBack", true);
+  }
   // One time: the editable window's default went from 2 past days to 3.
   if (!s.editWindowBumped) {
     if (s.editWindowDays === 2) await setSetting("editWindowDays", 3);

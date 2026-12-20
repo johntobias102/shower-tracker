@@ -32,9 +32,15 @@ every day in a month earns Full House; every star earns Perfect Month.
 January 2027 is a special Fresh Start event with its own badges. Edit
 `MONTH_TWISTS`, `MONTH_REWARDS` and `MONTH_EMOJI` to change them.
 
+## Shower and the streak
+
+Shower is the built-in checklist item that keeps the streak (the day screen
+says so). Every other item adds points. Tapping Shower logs it and opens its
+details: mood, stars, water, length, tags, gear, note, time.
+
 ## Light day
 
-On a day you can't do the full routine, a light day unlocks the day's reward and holds the
+On a day you can't shower, a light day unlocks the day's reward and holds the
 streak without growing it. It earns no points and never earns the twist star.
 One counts per `RINSE_EVERY` days (7); a second one in that window is treated
 like a missed day (a shield covers it if you have one).
@@ -96,6 +102,7 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.5.0 | Shower is a checklist row again (it keeps the streak); Stats routine breakdown and spending by category; Gear as an inventory (spares, running low, to-buy list); badges as a medallion collection. |
 | 1.4.2 | Swipe down to close sheets; "doors" → days; full month and future months visible; loofah gets 🧽. |
 | 1.4.1 | Shower → routine wording; "tonight" → today. |
 | 1.4.0 | Reminder card, log sheet, inbox, light days, Log tab, profile stats, Feedback tab. |

@@ -1,10 +1,21 @@
-// views/badges.js — level progress, the three closest badges ("Next up"),
-// earned badges (with ×N repeats), locked badges, and a dated history.
+// views/badges.js — a collection, laid out like a sticker book: level card,
+// "x of y collected", then every badge as a round medallion grouped by kind.
+// Earned ones are in color with a tier ring; locked ones are gray with a ring
+// that fills as you get closer. Tap any badge for a sheet with the details.
 
 import { BADGES, REPEATABLE } from "../config.js";
-import { h, fmtDate, fmtNum } from "../ui.js";
+import { h, fmtDate, fmtNum, dragToClose } from "../ui.js";
 
-let openLocked = null; // id of the locked badge whose rule is showing
+const GROUPS = [
+  { name: "Streaks", ids: ["three_peat", "week_clean", "fortnight", "monthly", "century", "shield_saver", "rinse_saver", "comeback_kid", "punctual"] },
+  { name: "Showers", ids: ["first_rinse", "hundred", "double_dip", "live_here", "early_bird", "morning_person", "night_owl", "polar_bear", "steam_room", "speedrun", "speed_logger"] },
+  { name: "Routine", ids: ["full_send", "routine_machine", "pearly_whites", "smooth", "ears_club", "skin_diary"] },
+  { name: "Journal", ids: ["critic", "concert_hall", "mood_ring", "diarist"] },
+  { name: "Gear", ids: ["gearhead", "loyal"] },
+  { name: "Calendar & holidays", ids: ["full_house", "perfect_month", "fresh_start", "perfect_jan", "clean_xmas", "new_year"] },
+];
+
+let openId = null; // badge whose detail sheet is open
 
 export function render(root, ctx) {
   const { state } = ctx;
@@ -12,66 +23,86 @@ export function render(root, ctx) {
   const stored = state.data.badges; // first unlock dates, kept even if an edit removes the day
   const pct = Math.min(100, ((totalPoints - level.min) / (level.next - level.min)) * 100);
   const dateOf = (b) => stored[b.id] || badgeDates[b.id];
-
-  const earned = BADGES.filter(dateOf);
-  const locked = BADGES.filter((b) => !dateOf(b));
-
-  const tile = (b, isEarned) => {
-    const times = REPEATABLE.includes(b.id) ? badgeCounts[b.id] || 0 : 0;
-    return h("div.badge" + (isEarned ? "" : ".locked"),
-      h("div.emoji", { "aria-hidden": "true" }, b.emoji),
-      h("b", b.name, times > 1 ? h("span.times", ` ×${times}`) : null),
-      h("span.tier." + b.tier, b.tier),
-      h("span", isEarned ? fmtDate(dateOf(b), { month: "short", day: "numeric", year: "numeric" }) : b.rule));
-  };
-
-  // Next up: locked badges with the most progress, as a share of what's needed.
-  const nextUp = locked.filter((b) => progress[b.id] && progress[b.id][0] > 0)
-    .sort((a, b) => progress[b.id][0] / progress[b.id][1] - progress[a.id][0] / progress[a.id][1])
-    .slice(0, 3);
-  const nextRow = (b) => {
-    const [have, need] = progress[b.id];
-    return h("li.next",
-      h("span.h-emoji", { "aria-hidden": "true" }, b.emoji),
-      h("span.grow",
-        h("b", b.name), " ", h("span.tier." + b.tier, b.tier),
-        h("span.small.muted.block", `${b.rule} · ${need - have} to go`),
-        h("div.level-bar.thin", h("div", { style: `width:${(have / need) * 100}%` }))));
-  };
   const redraw = () => { root.replaceChildren(); render(root, ctx); };
-  const lockedIcon = (b) => h("button.lock-ico", {
-    "aria-label": `${b.name}: ${b.rule}`, "aria-pressed": String(openLocked === b.id),
-    onclick: () => { openLocked = openLocked === b.id ? null : b.id; redraw(); },
-  }, b.emoji);
-  const shown = locked.find((b) => b.id === openLocked);
+  const byId = Object.fromEntries(BADGES.map((b) => [b.id, b]));
+  const grouped = new Set(GROUPS.flatMap((g) => g.ids));
+  const groups = [...GROUPS, { name: "More", ids: BADGES.map((b) => b.id).filter((id) => !grouped.has(id)) }]
+    .map((g) => ({ ...g, list: g.ids.map((id) => byId[id]).filter(Boolean) }))
+    .filter((g) => g.list.length);
+  const earnedCount = BADGES.filter(dateOf).length;
+  const frac = (b) => (progress[b.id] ? Math.min(1, progress[b.id][0] / progress[b.id][1]) : 0);
 
-  // History: badges and level-ups, newest first.
+  const medal = (b) => {
+    const got = !!dateOf(b);
+    const times = REPEATABLE.includes(b.id) ? badgeCounts[b.id] || 0 : 0;
+    return h("button.medal" + (got ? ".got." + b.tier : ".locked"), {
+      "aria-label": `${b.name}, ${got ? "earned" : "locked"}`,
+      onclick: () => { openId = b.id; redraw(); },
+    },
+      h("span.disc", { style: got ? "" : `--p:${frac(b) * 100}%` },
+        h("span.face", { "aria-hidden": "true" }, b.emoji),
+        times > 1 ? h("span.times", `×${times}`) : null),
+      h("span.mname", b.name));
+  };
+
+  // Detail sheet for one badge.
+  let sheet = null;
+  const b = openId && byId[openId];
+  if (b) {
+    const got = dateOf(b);
+    const times = REPEATABLE.includes(b.id) ? badgeCounts[b.id] || 0 : 0;
+    const pr = progress[b.id];
+    const close = () => { openId = null; redraw(); };
+    sheet = h("div.sheet-layer", { onclick: (e) => { if (e.target.classList.contains("sheet-layer")) close(); } },
+      h("div.sheet.badge-sheet", { role: "dialog", "aria-label": b.name },
+        h("div.grab"),
+        h("div.medal.big" + (got ? ".got." + b.tier : ".locked"),
+          h("span.disc", { style: got ? "" : `--p:${frac(b) * 100}%` }, h("span.face", { "aria-hidden": "true" }, b.emoji))),
+        h("h2", b.name),
+        h("span.tier." + b.tier, b.tier),
+        h("p", b.rule),
+        got
+          ? h("p.small.muted", `Earned ${fmtDate(got, { month: "long", day: "numeric", year: "numeric" })}${times > 1 ? ` · ${times} times` : ""}`)
+          : pr ? h("div", h("div.level-bar", h("div", { style: `width:${frac(b) * 100}%` })),
+              h("p.small.muted", `${fmtNum(pr[0])} of ${fmtNum(pr[1])} · ${fmtNum(pr[1] - pr[0])} to go`))
+          : h("p.small.muted", "Not earned yet."),
+        REPEATABLE.includes(b.id) ? h("p.small.muted", "Can be earned more than once.") : null,
+        h("button.secondary", { style: "width:100%;margin-top:8px", onclick: close }, "Close")));
+    dragToClose(sheet, close);
+  }
+
+  // Next up: the three locked badges closest to done.
+  const nextUp = BADGES.filter((x) => !dateOf(x) && progress[x.id] && progress[x.id][0] > 0)
+    .sort((a, c) => frac(c) - frac(a)).slice(0, 3);
+
+  // Recent: badges and level-ups, newest first.
   const history = [
-    ...earned.map((b) => ({ date: dateOf(b), emoji: b.emoji, text: `Earned ${b.name}` })),
+    ...BADGES.filter(dateOf).map((x) => ({ date: dateOf(x), emoji: x.emoji, text: `Earned ${x.name}` })),
     ...levelHistory.map((l) => ({ date: l.date, emoji: "⬆️", text: `Reached level ${l.level}: ${l.name}` })),
-  ].sort((a, b) => (a.date < b.date ? 1 : -1));
+  ].sort((a, c) => (a.date < c.date ? 1 : -1));
 
   root.append(...[
     h("h1", "Badges"),
     h("div.card",
-      h("div.muted.small", `Level ${level.level}`),
-      h("h2", { style: "margin-top:2px" }, level.name),
+      h("div.row",
+        h("div.grow", h("div.muted.small", `Level ${level.level}`), h("h2", { style: "margin:2px 0 0" }, level.name)),
+        h("div.collected", h("b", `${earnedCount}`), h("span", `of ${BADGES.length}`))),
       h("div.level-bar", { role: "progressbar", "aria-valuenow": Math.round(pct), "aria-valuemin": 0, "aria-valuemax": 100 },
         h("div", { style: `width:${pct}%` })),
       h("div.small.muted", `${fmtNum(totalPoints)} points · ${fmtNum(level.next - totalPoints)} to level ${level.level + 1}`)),
-    nextUp.length ? h("h2", "Next up") : null,
-    nextUp.length ? h("ul.history.card", nextUp.map(nextRow)) : null,
-    h("h2", `Earned (${earned.length})`),
-    earned.length ? h("div.badge-grid", earned.map((b) => tile(b, true))) : h("p.muted", "Log a routine to earn your first badge."),
-    h("h2", `Locked (${locked.length})`),
-    h("div.card",
-      h("div.lock-row", locked.map(lockedIcon)),
-      shown ? h("p.small", { style: "margin:8px 0 0" }, h("b", `${shown.emoji} ${shown.name}`), " ", h("span.tier." + shown.tier, shown.tier),
-        h("span.block.muted", shown.rule + (progress[shown.id] ? ` · ${progress[shown.id][0]} of ${progress[shown.id][1]}` : "")))
-        : h("p.small.muted", { style: "margin:8px 0 0" }, "Tap a badge to see how to earn it.")),
-    history.length ? h("h2", "History") : null,
-    history.length ? h("ul.history.card", history.map((x) =>
-      h("li", h("span.h-emoji", { "aria-hidden": "true" }, x.emoji), h("span.grow", x.text),
-        h("span.small.muted", fmtDate(x.date, { month: "short", day: "numeric" }))))) : null,
-  ].filter(Boolean));
+    nextUp.length ? h("div.card.next-strip",
+      h("b", "Almost there"),
+      h("div.medal-row", nextUp.map(medal))) : null,
+    groups.map((g) => {
+      const got = g.list.filter(dateOf).length;
+      return h("section.medal-group",
+        h("div.row.medal-head", h("h2.grow", g.name), h("span.small.muted", `${got}/${g.list.length}`)),
+        h("div.medal-grid", g.list.map(medal)));
+    }),
+    history.length ? h("details.card.recent", h("summary", h("b", "History")),
+      h("ul.history", history.map((x) =>
+        h("li", h("span.h-emoji", { "aria-hidden": "true" }, x.emoji), h("span.grow", x.text),
+          h("span.small.muted", fmtDate(x.date, { month: "short", day: "numeric" })))))) : null,
+    sheet,
+  ].flat().filter(Boolean));
 }

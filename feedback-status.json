@@ -3,8 +3,8 @@
   "items": {
     "F1": {
       "status": "r4r",
-      "note": "1.4.2: drag the sheet down to close it (also works on the day sheet on Home). Tap outside or Done also close it, and a typed note is kept.",
-      "at": "2026-12-20T23:30:00Z"
+      "note": "1.5.0: the big button is gone. Shower is the first checklist row (+50, keeps the streak; the day screen says so). Tap it to log it and the shower questions open; tap it again later for its details, time, a second shower, or Remove.",
+      "at": "2026-12-21T01:00:00Z"
     },
     "F2": {
       "status": "r4r",
@@ -15,6 +15,21 @@
       "status": "r4r",
       "note": "1.4.2: loofahs and sponges have their own 🧽 category. An existing Loofah moves over on update.",
       "at": "2026-12-20T23:30:00Z"
+    },
+    "F4": {
+      "status": "r4r",
+      "note": "1.5.0: Stats has Routine breakdown (times each item was done, % of days) and Spending by gear category for the week/month/year shown, with a trend against the last period.",
+      "at": "2026-12-21T01:00:00Z"
+    },
+    "F5": {
+      "status": "r4r",
+      "note": "1.5.0: Gear is an inventory: counts at top (in use, spares, running low, spent this year), Scan/Add/search, a To buy list, items grouped by category as compact rows that open for details. New: spares on the shelf, Running low, Used it up.",
+      "at": "2026-12-21T01:00:00Z"
+    },
+    "F6": {
+      "status": "r4r",
+      "note": "1.5.0: Badges are a collection of round medallions grouped by kind, x of 38 collected, locked ones gray with a ring that fills with progress, tap any for a detail sheet. Built from how Poop Map's badge screen works; not a copy of its art.",
+      "at": "2026-12-21T01:00:00Z"
     }
   }
 }

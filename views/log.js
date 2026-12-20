@@ -32,7 +32,7 @@ function rows(state, go) {
       const gearLine = (s.gear || []).map((id) => gearById[id]).filter(Boolean).map((g) => ce(g.category)).join("");
       const doorLine = i === 0 && er?.door ? `${door.reward} Day ${ev.days.indexOf(door) + 1}${er.star ? " · ⭐" : ""}` : null;
       out.push({
-        date: k, sort: t.toISOString(), kind: "shower", emoji: mood ? mood.emoji : "✨",
+        date: k, sort: t.toISOString(), kind: "shower", emoji: mood ? mood.emoji : "🚿",
         title: `${fmtDate(k, { weekday: "short" })} · ${fmtTime(t)}${i ? " · 2nd time" : ""}`,
         stars: s.rating || 0,
         lines: [facts.join(" · "), [gearLine, doorLine].filter(Boolean).join(" · "), s.note ? `“${s.note}”` : null].filter(Boolean),
@@ -95,10 +95,10 @@ export function render(root, ctx) {
 
   root.append(
     h("div.row", h("h1.grow", "Log"), h("button.secondary", { onclick: () => go("skin") }, "🪞 Skin check-in")),
-    h("div.chips", [["all", "All"], ["shower", "✨ Routines"], ["skin", "🪞 Skin"], ["gear", "🧴 Gear"]].map(([id, label]) =>
+    h("div.chips", [["all", "All"], ["shower", "🚿 Showers"], ["skin", "🪞 Skin"], ["gear", "🧴 Gear"]].map(([id, label]) =>
       h("button.chip", { "aria-pressed": String(filter === id), onclick: () => { filter = id; redraw(); } }, label))),
     h("div", { style: "margin:10px 0" }, search),
     items.length ? h("ul.history.card.log", items)
-      : h("p.muted", q ? "Nothing matches." : "Nothing logged yet. Tap a day on Home to log a routine."),
+      : h("p.muted", q ? "Nothing matches." : "Nothing logged yet. Tap a day on Home to log a shower."),
   );
 }

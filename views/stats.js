@@ -2,7 +2,7 @@
 // against the previous period, calendar, points trend, rhythm (time, rating,
 // gap), tags, month shelves, top badges and share cards.
 
-import { SHOWER_ID, TAGS, BADGES, EVENTS } from "../config.js";
+import { SHOWER_ID, TAGS, BADGES, EVENTS, GEAR_CATEGORIES } from "../config.js";
 import { addDays, dateKey, isMorning, parseKey, showerTime, spending } from "../scoring.js";
 import { shareCard } from "../share.js";
 import { h, fmtNum, fmtDate, fmtMoney } from "../ui.js";
@@ -53,7 +53,14 @@ function summarize(state, start, end) {
   const { result, today } = state;
   const s = { elapsed: 0, showers: 0, showerDays: 0, points: 0, rated: 0, ratingSum: 0,
     am: 0, pm: 0, hours: new Array(24).fill(0), times: [], tags: {}, gear: {}, longest: 0, perDay: [],
-    minutes: [], cold: 0, hot: 0, ratings: [0, 0, 0, 0, 0] };
+    minutes: [], cold: 0, hot: 0, ratings: [0, 0, 0, 0, 0], itemDays: {}, spend: {}, spendTotal: 0 };
+  // Gear bought in this period, by category.
+  for (const g of gear) for (const b of g.purchases || []) {
+    if (b.date < start || b.date > end) continue;
+    const price = Number(b.price) || 0;
+    s.spend[g.category] = (s.spend[g.category] || 0) + price;
+    s.spendTotal += price;
+  }
   // Days before you started tracking don't count against you.
   const firstDay = Object.keys(days).sort()[0] || today;
   for (let k = start; k <= end; k = addDays(k, 1)) {
@@ -63,6 +70,7 @@ function summarize(state, start, end) {
     const showers = entries.filter((e) => e.itemId === SHOWER_ID);
     s.perDay.push({ k, points: r?.points || 0, showers: showers.length });
     if (!entries.length) continue;
+    for (const id of new Set(entries.map((e) => e.itemId))) s.itemDays[id] = (s.itemDays[id] || 0) + 1;
     s.points += r?.points || 0;
     if (r) s.longest = Math.max(s.longest, r.streak || 0);
     if (showers.length) s.showerDays++;
@@ -128,14 +136,48 @@ export function render(root, ctx) {
   const usedGear = Object.keys(s.gear).length;
   const tile = (v, label, tr) => h("div.tile", h("b", v), h("span", label), tr || null);
   const tiles = h("div.tiles",
-    tile(s.showers, `Routines · ${s.showerDays}/${s.elapsed} days`, trend(s.showers, ps.showers, { digits: 0 })),
-    tile(perWeek(s).toFixed(1), "Routines per week", trend(perWeek(s), perWeek(ps))),
+    tile(s.showers, `Showers · ${s.showerDays}/${s.elapsed} days`, trend(s.showers, ps.showers, { digits: 0 })),
+    tile(perWeek(s).toFixed(1), "Showers per week", trend(perWeek(s), perWeek(ps))),
     tile(avgR(s) ? `${avgR(s).toFixed(1)} ★` : "—", "Average rating", trend(avgR(s), avgR(ps))),
     tile(s.avgMin ? `${Math.round(s.avgMin)} min` : "—", "Average length", trend(s.avgMin, ps.avgMin, { better: "down", digits: 0, unit: " min" })),
     tile(s.peakHour !== null ? hourLabel(s.peakHour) : "—", "Usual time"),
     tile(s.cold || s.hot ? `🥶 ${s.cold} · ♨️ ${s.hot}` : "—", "Cold vs hot"),
     tile(usedGear, "Gear used"),
     tile(sp.perShower ? fmtMoney(sp.perShower) : "—", "Gear cost per use"));
+
+  // ---- Routine breakdown: how often each item got done ----
+  const { items } = state.data;
+  const weeks = Math.max(1, s.elapsed / 7);
+  const breakdown = h("div.card",
+    h("div.row", h("b.grow", "Routine breakdown"), h("span.small.muted", `${s.elapsed} day${s.elapsed === 1 ? "" : "s"}`)),
+    h("ul.bd", items.filter((i) => i.active || s.itemDays[i.id]).map((i) => {
+      const n = i.id === SHOWER_ID ? s.showers : s.itemDays[i.id] || 0;
+      const daily = i.cadence === "daily";
+      const pct = daily ? Math.min(100, s.elapsed ? (n / s.elapsed) * 100 : 0) : Math.min(100, (n / weeks) * 100);
+      return h("li",
+        h("div.row", h("span.grow", i.id === SHOWER_ID ? `🚿 ${i.name}` : i.name),
+          h("b", `${n}×`), h("span.small.muted", { style: "min-width:64px;text-align:right" }, daily ? `${Math.round(pct)}% of days` : `${(n / weeks).toFixed(1)}/week`)),
+        h("div.level-bar.thin", h("div", { style: `width:${pct}%;background:var(--good)` })));
+    })));
+
+  // ---- Spending by category in this period ----
+  const cats = GEAR_CATEGORIES.filter((c) => s.spend[c.id]).sort((a, b) => s.spend[b.id] - s.spend[a.id]);
+  const maxSpend = Math.max(1, ...cats.map((c) => s.spend[c.id]));
+  const spendCard = h("div.card",
+    h("div.row", h("b.grow", "Spending"), h("b", fmtMoney(s.spendTotal)), trend(s.spendTotal, ps.spendTotal, { better: "down", digits: 0, unit: "" })),
+    cats.length
+      ? h("ul.bd", cats.map((c) => h("li",
+          h("div.row", h("span.grow", `${c.emoji} ${c.label}`), h("b", fmtMoney(s.spend[c.id])),
+            h("span.small.muted", { style: "min-width:64px;text-align:right" }, `${Math.round((s.spend[c.id] / s.spendTotal) * 100)}%`)),
+          h("div.level-bar.thin", h("div", { style: `width:${(s.spend[c.id] / maxSpend) * 100}%` })))))
+      : h("p.small.muted", "No gear bought in this period. Add purchases on the Gear tab."),
+    (() => {
+      // Average per month over the calendar days so far in this period.
+      const end = p.end < today ? p.end : today;
+      const calDays = Math.round((parseKey(end) - parseKey(p.start)) / 864e5) + 1;
+      return range === "year" && s.spendTotal && calDays >= 28
+        ? h("p.small.muted", { style: "margin:8px 0 0" }, `About ${fmtMoney((s.spendTotal / calDays) * 30.4)} a month this year`) : null;
+    })());
 
   // ---- Calendar (week and month) or showers per month (year) ----
   const monthly = (field) => {
@@ -148,7 +190,7 @@ export function render(root, ctx) {
   };
   let calendar;
   if (range === "year") {
-    calendar = h("div.card", h("b", "Routines by month"), svgBox(bars(monthly("showers")), 320, 130, "Routines by month"));
+    calendar = h("div.card", h("b", "Showers by month"), svgBox(bars(monthly("showers")), 320, 130, "Showers by month"));
   } else {
     const cells = ["S", "M", "T", "W", "T", "F", "S"].map((d) => h("div.dow", d));
     for (let i = 0; i < parseKey(p.start).getDay(); i++) cells.push(h("div"));
@@ -183,20 +225,20 @@ export function render(root, ctx) {
   if (!s.showers) rhythmBody = h("p.small.muted", "Nothing logged in this period yet.");
   else if (rhythmMode === "time") {
     rhythmBody = [h("p.small", { style: "margin:6px 0" }, `Usually around ${hourLabel(s.peakHour)}`),
-      svgBox(bars(s.hours.map((v, i) => ({ label: ["12a", "", "", "", "", "", "6a", "", "", "", "", "", "12p", "", "", "", "", "", "6p"][i] || "", v })), { H: 110, fmt: () => "" }), 320, 110, "Routines by hour of day"),
+      svgBox(bars(s.hours.map((v, i) => ({ label: ["12a", "", "", "", "", "", "6a", "", "", "", "", "", "12p", "", "", "", "", "", "6p"][i] || "", v })), { H: 110, fmt: () => "" }), 320, 110, "Showers by hour of day"),
       h("div.split", h("div.am", { style: `width:${(s.am / s.showers) * 100}%` }), h("div.pm", { style: `width:${(s.pm / s.showers) * 100}%` })),
       h("div.row.small.muted", h("span.grow", `🌅 Morning ${s.am}`), h("span", `🌙 Night ${s.pm}`))];
   } else if (rhythmMode === "rating") {
     rhythmBody = s.rated
       ? [h("p.small", { style: "margin:6px 0" }, `${s.rated} rated · average ${avgR(s).toFixed(1)} ★`),
          svgBox(bars(s.ratings.map((v, i) => ({ label: `${i + 1}★`, v }))), 320, 130, "Ratings")]
-      : h("p.small.muted", "Rate a routine in the How was it? sheet to see this.");
+      : h("p.small.muted", "Rate a shower in its details sheet to see this.");
   } else {
     const buckets = [["< 20h", 0, 20], ["20–28h", 20, 28], ["28–48h", 28, 48], ["2–3 days", 48, 72], ["3+ days", 72, 1e9]];
     rhythmBody = s.gaps.length
-      ? [h("p.small", { style: "margin:6px 0" }, `${s.avgGap.toFixed(1)} hours between routines on average`),
-         svgBox(bars(buckets.map(([label, lo, hi]) => ({ label, v: s.gaps.filter((g) => g >= lo && g < hi).length }))), 320, 130, "Gaps between routines")]
-      : h("p.small.muted", "Two routines in this period are needed for this.");
+      ? [h("p.small", { style: "margin:6px 0" }, `${s.avgGap.toFixed(1)} hours between showers on average`),
+         svgBox(bars(buckets.map(([label, lo, hi]) => ({ label, v: s.gaps.filter((g) => g >= lo && g < hi).length }))), 320, 130, "Gaps between showers")]
+      : h("p.small.muted", "Two showers in this period are needed for this.");
   }
   const rhythm = h("div.card", h("b", "Your rhythm"), modeSeg, rhythmBody);
 
@@ -224,7 +266,7 @@ export function render(root, ctx) {
     h("b", "Ratings and tags"),
     tagList.length
       ? h("div.chips", tagList.map(([id, n]) => h("span.chip", `${[...TAGS, ...(state.data.settings.customTags || [])].find((t) => t.id === id)?.label || id} × ${n}`)))
-      : h("p.small.muted", "Rate and tag a routine from its day to see your top tags here."),
+      : h("p.small.muted", "Rate and tag a shower from its day to see your top tags here."),
     s.topGear ? h("p.small", { style: "margin:8px 0 0" }, `Most-used gear: ${s.topGear}`) : null);
 
   // ---- Share cards ----
@@ -232,14 +274,14 @@ export function render(root, ctx) {
   const shareStreak = () => shareCard({
     title: "Current streak", bigEmoji: "🔥", big: String(result.currentStreak), bigLabel: result.currentStreak === 1 ? "day" : "days",
     rows: [["Longest streak", `${result.longestStreak} days`], ["Level", `${result.level.level} · ${result.level.name}`],
-      ["Lifetime routines", fmtNum(result.totalShowers || 0)], ["Shields", String(result.shields)],
+      ["Lifetime showers", fmtNum(result.totalShowers || 0)], ["Shields", String(result.shields)],
       ["Badges", String(BADGES.filter(earnedDate).length)]],
     footer: fmtDate(today, { month: "long", day: "numeric", year: "numeric" }),
   }, "streak.png");
   const year = p.start.slice(0, 4);
   const shareYear = () => shareCard({
-    title: `My ${year} in routines`, bigEmoji: "✨", big: String(s.showers), bigLabel: s.showers === 1 ? "routine" : "routines",
-    rows: [["Routine days", `${s.showerDays} of ${s.elapsed}`], ["Best streak", `${s.longest} days`],
+    title: `My ${year} in showers`, bigEmoji: "🚿", big: String(s.showers), bigLabel: s.showers === 1 ? "shower" : "showers",
+    rows: [["Shower days", `${s.showerDays} of ${s.elapsed}`], ["Best streak", `${s.longest} days`],
       ["Average rating", s.rated ? `${(s.ratingSum / s.rated).toFixed(1)} ★` : "—"], ["Usual time", s.peakHour !== null ? hourLabel(s.peakHour) : "—"],
       ["Favorite gear", s.topGear || "—"], ["Badges earned", String(BADGES.filter((b) => earnedDate(b).startsWith(year)).length)]],
     footer: `Level ${result.level.level} · ${result.level.name}`,
@@ -262,6 +304,8 @@ export function render(root, ctx) {
     seg,
     nav,
     tiles,
+    breakdown,
+    spendCard,
     calendar,
     h("div.card", h("b", range === "week" ? "Points by day" : range === "month" ? "Points by week" : "Points by month"),
       svgBox(bars(trendItems, { fmt: (v) => fmtNum(v) }), 320, 130, "Points trend")),

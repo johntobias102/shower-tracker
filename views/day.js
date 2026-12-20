@@ -1,5 +1,6 @@
-// views/day.js — one day, opened by tapping its door on the calendar.
-// Tap the main button, tap extras, optionally rate and tag. Locked days show a read-only summary.
+// views/day.js — one day, opened by tapping it on the calendar.
+// Shower is the first checklist row (it keeps the streak); logging it opens its details sheet.
+// Locked days show a read-only summary.
 
 import { SHOWER_ID, RINSE_ID, RINSE_EVERY, POINTS, TAGS, TAG_GROUPS, MOODS, TEMPS, GEAR_CATEGORIES, GEAR_SUGGESTIONS, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
@@ -63,7 +64,7 @@ export function render(root, { state, refresh, go, back }) {
     state.justOpened = date; // the calendar plays the door-opening animation
     const rinse = entries.find((e) => e.itemId === RINSE_ID); // a real shower replaces a quick rinse
     await save([...entries.filter((e) => e !== rinse), newEntry(SHOWER_ID)]);
-    setTimeout(() => { if (state.tab === "day" && state.selectedDate === date && !sheetFor) { sheetFor = date; redraw(); } }, 900);
+    setTimeout(() => { if (state.tab === "day" && state.selectedDate === date && !sheetFor) { sheetFor = date; redraw(); } }, 700);
   }
   async function addSecondShower() {
     await save([...entries, newEntry(SHOWER_ID)]);
@@ -125,40 +126,25 @@ export function render(root, { state, refresh, go, back }) {
     return;
   }
 
-  // ---- Progress ring around the shower button ----
   const routine = items.filter((i) => i.active && i.cadence === "daily" && i.countsForFullRoutine);
   const doneIds = new Set(entries.map((e) => e.itemId));
   const doneCount = routine.filter((i) => doneIds.has(i.id)).length;
-  const R = 104, C = 2 * Math.PI * R;
-  const frac = routine.length ? doneCount / routine.length : 0;
-  const ring = h("div");
-  ring.innerHTML = `<svg viewBox="0 0 220 220" width="220" height="220" aria-hidden="true">
-      <circle class="ring-track" cx="110" cy="110" r="${R}" fill="none" stroke-width="10"/>
-      <circle class="ring-fill" cx="110" cy="110" r="${R}" fill="none" stroke-width="10" stroke-linecap="round"
-        stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}"/></svg>`;
+  const showerItem = items.find((i) => i.id === SHOWER_ID) || { name: "Shower", points: POINTS.shower || 50 };
 
-  const showerName = items.find((i) => i.id === SHOWER_ID)?.name || "Routine";
-  const btn = h("button.shower-btn" + (showers.length ? ".done" : ""), {
-    onclick: toggleShower,
-    "aria-pressed": String(showers.length > 0),
-    "aria-label": showers.length ? `${showerName} logged. Tap to undo.` : `Log ${showerName}`,
+  // ---- Shower: a checklist row. Tap to log it; once logged, tap for its details. ----
+  const showerBtn = h("button.check.shower-check" + (showers.length ? ".done" : ""), {
+    onclick: () => { if (showers.length) { sheetFor = date; redraw(); } else toggleShower(); },
+    "aria-label": showers.length ? `${showerItem.name} logged. Tap for details.` : `Log ${showerItem.name}`,
   },
-    h("span.big", { "aria-hidden": "true" }, showers.length ? "✓" : "✨"),
-    h("span", showers.length ? (showers.length > 1 ? "Done twice" : "Done") : showerName));
-  const wrap = h("div.ring-wrap", ring.firstElementChild, btn);
+    h("span.box", { "aria-hidden": "true" }, showers.length ? "✓" : ""),
+    h("span.label", `🚿 ${showerItem.name}`,
+      h("span.sub", showers.length
+        ? `${fmtTimeShort(showerTime(showers[0]))}${showers.length > 1 ? " · twice" : ""} · tap for details`
+        : "Keeps your streak")),
+    h("span.pts", `+${showerItem.points}`));
+  const showerLi = h("li.shower-li", showerBtn);
 
-  // ---- Shower time and second shower ----
-  let timeRow = null;
-  if (showers.length) {
-    const t = showerTime(showers[0]);
-    const val = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
-    timeRow = h("div.shower-time.small.muted",
-      h("label", { class: "row" }, "It was earlier",
-        h("input", { type: "time", value: val, onchange: (e) => setShowerTime(e.target.value), "aria-label": "Actual time" })),
-      showers.length < 2 ? h("button.ghost", { onclick: addSecondShower }, "+ Again today") : null);
-  }
-
-  // ---- Quick rinse: a weekly pass for nights you can't shower ----
+  // ---- Light day: a weekly pass for days you can't shower ----
   const rinseEntry = entries.find((e) => e.itemId === RINSE_ID);
   const rinseOk = rinseAllowed(result, date);
   let rinseRow = null;
@@ -167,7 +153,7 @@ export function render(root, { state, refresh, go, back }) {
       ? h("div.rinse-row.small", h("span.grow", dayRes.status === "rinsed" ? "🍃 Light day logged. Reward unlocked, streak held." : "🍃 Light day logged, but one already counted this week."),
           h("button.ghost", { onclick: () => save(entries.filter((e) => e !== rinseEntry)) }, "Undo"))
       : h("div.rinse-row.small",
-          h("span.grow.muted", rinseOk ? "Can't do the full routine today? A light day unlocks the reward and holds your streak (no points)." : "Light day used this week."),
+          h("span.grow.muted", rinseOk ? "Can't shower today? A light day unlocks the reward and holds your streak (no points)." : "Light day used this week."),
           rinseOk ? h("button.ghost", { onclick: () => save([...entries, { itemId: RINSE_ID, loggedAt: new Date().toISOString() }]) }, "🍃 Light day") : null);
   }
 
@@ -189,13 +175,15 @@ export function render(root, { state, refresh, go, back }) {
       f.minutes ? `${f.minutes} min` : null, ...(f.tags || []).map(tagLabel)].filter(Boolean);
     after = h("button.card.after-sum", { onclick: () => { sheetFor = date; redraw(); } },
       h("span.ev-emoji", { "aria-hidden": "true" }, mood ? mood.emoji : "📝"),
-      h("span.grow", h("b", bits.length || f.note ? "How it was" : "How was it?"),
+      h("span.grow", h("b", bits.length || f.note ? "Shower details" : "How was the shower?"),
         h("span.sub", bits.length ? bits.join(" · ") : "Mood, stars, water, length, tags, a note"),
         f.note ? h("span.sub", `“${f.note}”`) : null),
       h("span", { "aria-hidden": "true" }, "›"));
 
     if (sheetFor === date) {
       const close = () => { sheetFor = null; addingTag = false; redraw(); };
+      const t0 = showerTime(f);
+      const timeVal = `${String(t0.getHours()).padStart(2, "0")}:${String(t0.getMinutes()).padStart(2, "0")}`;
       const set = (patch) => updateFirstShower((e) => ({ ...e, ...patch }));
       const tagChip = (t) => h("button.chip", {
         "aria-pressed": String((f.tags || []).includes(t.id)),
@@ -218,9 +206,9 @@ export function render(root, { state, refresh, go, back }) {
       // Tapping outside, dragging down, or Done all close it and keep a typed note.
       const dismiss = () => { if (note.value.trim() !== (f.note || "")) set({ note: note.value.trim() }); close(); };
       sheet = h("div.sheet-layer", { onclick: (e) => { if (e.target.classList.contains("sheet-layer")) dismiss(); } },
-        h("div.sheet", { role: "dialog", "aria-label": "How was it?" },
+        h("div.sheet", { role: "dialog", "aria-label": "How was the shower?" },
           h("div.grab"),
-          h("div.row", h("h2.grow", { style: "margin:0" }, "How was it?"),
+          h("div.row", h("h2.grow", { style: "margin:0" }, "🚿 How was the shower?"),
             h("button.ghost", { onclick: dismiss }, "Done")),
           h("div.moods", MOODS.map((m) => h("button", {
             "aria-label": m.label, "aria-pressed": String(f.mood === m.id),
@@ -249,15 +237,24 @@ export function render(root, { state, refresh, go, back }) {
             onclick: () => updateFirstShower((e) => ({ ...e, gear: toggleIn(e.gear, g.id) })),
           }, `${ce(g.category)} ${g.name}`)), h("button.chip.idea", { onclick: () => { sheetFor = null; go("gear"); } }, shelfAll.length ? "Manage" : "+ Add gear")),
           h("div.lbl", "Note"), note,
+          h("div.lbl", "Time"),
+          h("div.shower-time.small",
+            h("input", { type: "time", value: timeVal, onchange: (e) => setShowerTime(e.target.value), "aria-label": "Shower time" }),
+            showers.length < 2 ? h("button.ghost", { onclick: addSecondShower }, "+ Showered again") : h("span.muted", "Logged twice")),
           h("button", { style: "width:100%;margin-top:12px", onclick: async () => {
             if (note.value.trim() !== (f.note || "")) await set({ note: note.value.trim() });
             close();
-          } }, "Save")));
+          } }, "Save"),
+          h("button.ghost.danger-text", { style: "width:100%;margin-top:6px", onclick: async () => {
+            if (!confirm("Remove this shower?")) return;
+            sheetFor = null; addingTag = false;
+            await save(entries.filter((e) => e !== showers[showers.length - 1]));
+          } }, showers.length > 1 ? "Remove the second shower" : "Remove shower")));
       dragToClose(sheet, dismiss);
     }
   }
 
-  // ---- Gear: what you're using tonight. Pick before or after tapping Shower. ----
+  // ---- Gear: what you use in the shower. Pick before or after logging it. ----
   const first0 = showers[0];
   const picked = first0 ? (first0.gear || [])
     : (pendingGear[date] ||= gear.filter((g) => g.usual && !g.retired).map((g) => g.id));
@@ -278,7 +275,7 @@ export function render(root, { state, refresh, go, back }) {
   const have = new Set(gear.filter((g) => !g.retired).map((g) => g.name.toLowerCase()));
   const ideas = GEAR_SUGGESTIONS.filter(([n]) => !have.has(n.toLowerCase())).slice(0, shelf.length < 5 ? 8 - shelf.length : 0);
   const gearCard = h("div.card.gear-pick",
-    h("div.row", h("b.grow", first0 ? `Gear used · ${picked.length}` : "Gear for today"),
+    h("div.row", h("b.grow", first0 ? `Shower gear · ${picked.length}` : "Shower gear"),
       h("button.ghost", { onclick: () => go("gear") }, shelf.length ? "Manage" : "Scan or add")),
     shelf.length ? null
       : h("p.small.muted", { style: "margin:4px 0" }, "Tap what you use. It's saved to your shelf and picked by default next time."),
@@ -288,7 +285,7 @@ export function render(root, { state, refresh, go, back }) {
         onclick: () => toggleGear(g.id),
       }, `${catEmoji(g.category)} ${g.name}`)),
       ideas.map(([n, c]) => h("button.chip.idea", { onclick: () => quickAdd(n, c) }, `+ ${n}`))),
-    !first0 && shelf.length ? h("p.small.muted", { style: "margin:6px 0 0" }, "Your usual gear is picked. It's saved when you log the routine.") : null);
+    !first0 && shelf.length ? h("p.small.muted", { style: "margin:6px 0 0" }, "Your usual gear is picked. It's saved when you log the shower.") : null);
 
   // ---- Checklist ----
   const list = h("ul.checklist", items.filter((i) => i.active && i.id !== SHOWER_ID).map((item) => {
@@ -310,12 +307,14 @@ export function render(root, { state, refresh, go, back }) {
   root.append(...[
     header,
     twistCard,
-    h("div.hero", wrap, timeRow),
-    rinseRow,
-    after,
-    gearCard,
-    h("p.center.small.muted", `${doneCount} of ${routine.length} routine items${res?.fullRoutine ? ` · full routine +${POINTS.fullRoutine}` : ""}`),
     kpis,
+    h("p.small.muted.streak-note", "🚿 The shower keeps your streak. Everything else adds points."),
+    h("ul.checklist", showerLi),
+    after,
+    rinseRow,
+    gearCard,
+    h("div.row.section-head", h("h2.grow", "Routine"),
+      h("span.small.muted", `${doneCount} of ${routine.length}${res?.fullRoutine ? ` · full routine +${POINTS.fullRoutine}` : ""}`)),
     list,
     sheet,
   ].filter(Boolean));
@@ -324,11 +323,11 @@ export function render(root, { state, refresh, go, back }) {
   if (celebrate && showers.length) {
     const gained = (res ? res.points : 0) - celebrate.before;
     celebrate = null;
-    btn.classList.add("pop");
+    showerBtn.classList.add("pop");
     for (let i = 0; i < 8; i++) {
-      wrap.append(h("span.bubble", { style: `left:${15 + Math.random() * 70}%; animation-delay:${i * 0.07}s` }));
+      showerLi.append(h("span.bubble", { style: `left:${15 + Math.random() * 70}%; animation-delay:${i * 0.07}s` }));
     }
-    wrap.append(h("div.float-points", `+${gained}`));
+    showerLi.append(h("div.float-points", `+${gained}`));
   } else {
     celebrate = null;
   }

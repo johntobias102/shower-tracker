@@ -142,10 +142,10 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
       longest = Math.max(longest, streak);
 
       const morning = showers.some((e) => isMorning(e, settings));
-      add(itemById[SHOWER_ID] ? itemById[SHOWER_ID].name : "Routine", itemById[SHOWER_ID] ? itemById[SHOWER_ID].points : 50);
+      add(itemById[SHOWER_ID] ? itemById[SHOWER_ID].name : "Shower", itemById[SHOWER_ID] ? itemById[SHOWER_ID].points : 50);
       if (morning) add("Morning bonus", POINTS.morningBonus);
       add(`Streak day ${streak}`, Math.min(streak, POINTS.streakBonusCap));
-      if (showers.length >= 2) add("Second routine", POINTS.secondShower);
+      if (showers.length >= 2) add("Second shower", POINTS.secondShower);
 
       totalShowers += showers.length;
       showers.forEach((e) => {

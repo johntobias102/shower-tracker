@@ -149,7 +149,7 @@ export function render(root, ctx) {
     : result.shields >= settings.maxShields
       ? h("p.center.small.muted", `🛡️ Shields full (${result.shields}/${settings.maxShields})`)
       : h("div.shield-progress",
-          h("div.small.muted", `🛡️ ${run} of ${SHIELDS.earnEvery} routine days to your next shield`),
+          h("div.small.muted", `🛡️ ${run} of ${SHIELDS.earnEvery} shower days to your next shield`),
           h("div.dots", Array.from({ length: SHIELDS.earnEvery }, (_, i) => h("span" + (i < run ? ".on" : "")))));
 
   // ---- Tonight's door ----
@@ -160,7 +160,7 @@ export function render(root, ctx) {
     tonight = h("button.event-card.tonight-card", { onclick: () => openDay(today) },
       h("span.ev-emoji", { "aria-hidden": "true" }, r.door ? todayDay.reward : "✨"),
       h("span.grow",
-        h("b", r.door ? "Today's routine is logged" : "Log today's routine"),
+        h("b", r.door ? "Today's shower is logged" : "Log today's shower"),
         h("span.sub", `Twist: ${todayDay.twist.text} ${r.star ? "· ⭐ done" : `· +${POINTS.eventStar} and a ⭐`}`)),
       h("span", { "aria-hidden": "true" }, "›"));
   }
@@ -183,7 +183,7 @@ export function render(root, ctx) {
     reviewCard = h("button.event-card", {
       onclick: () => { state.statsJump = { range: "year", offset: inJan ? -1 : 0 }; go("stats"); },
     }, h("span.ev-emoji", { "aria-hidden": "true" }, "🗓️"),
-      h("span.grow", h("b", `Your ${year} in review`), h("span.sub", "Routines, best streak, usual time, favorite gear. Tap to see and share.")));
+      h("span.grow", h("b", `Your ${year} in review`), h("span.sub", "Showers, best streak, usual time, favorite gear. Tap to see and share.")));
   }
 
   // ---- Door sheet: what's behind a door, its twist, and what you can do ----
@@ -205,8 +205,8 @@ export function render(root, ctx) {
     };
     const behind = r.door
       ? (st === "rinsed" ? `Light day. ${dd.reward} is on your shelf.` : `Logged. ${dd.reward} is on your shelf.`)
-      : canEdit ? `Reward: ${dd.reward}. It unlocks when you log ${k === today ? "today's" : "this day's"} routine.`
-      : k > today ? `Reward: ${dd.reward}. It unlocks when you log this day's routine.`
+      : canEdit ? `Reward: ${dd.reward}. It unlocks when you log ${k === today ? "today's" : "this day's"} shower.`
+      : k > today ? `Reward: ${dd.reward}. It unlocks when you log this day's shower.`
       : st === "shielded" ? "A shield covered this day; the reward stayed locked." : "Not logged; the reward stayed locked.";
     doorSheet = h("div.sheet-layer", { onclick: (e) => { if (e.target.classList.contains("sheet-layer")) close(); } },
       h("div.sheet", { role: "dialog", "aria-label": `Day ${n}` },
@@ -219,7 +219,7 @@ export function render(root, ctx) {
             h("span.sub", r.star ? `Done · +${POINTS.eventStar} and a ⭐` : canEdit || k > today ? `+${POINTS.eventStar} and a ⭐. Needs the full routine logged.` : "Not done")),
           act ? h("button.secondary.twist-do", { onclick: () => { doorOpen = null; if (act.label.startsWith("✍️") && !showered) openDay(k); else act.run(); } }, act.label) : null),
         canEdit
-          ? h("button", { style: "width:100%;min-height:52px;margin-top:6px", onclick: () => openDay(k) }, showered ? "Open this day" : k === today ? "✨ Log today's routine" : "✨ Log this day's routine")
+          ? h("button", { style: "width:100%;min-height:52px;margin-top:6px", onclick: () => openDay(k) }, showered ? "Open this day" : k === today ? "🚿 Log today's shower" : "🚿 Log this day's shower")
           : k > today ? h("p.small.muted.center", { style: "margin:8px 0 0" }, "Coming up. You can log it on the day.")
           : h("button.secondary", { style: "width:100%;margin-top:6px", onclick: () => openDay(k) }, "See this day"),
         rinseOk ? h("button.secondary", { style: "width:100%;margin-top:8px", onclick: logRinse }, "🍃 Light day instead · 1 left this week") : null,
