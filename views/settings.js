@@ -4,6 +4,7 @@ import { APP_NAME, POINTS, SHOWER_ID } from "../config.js";
 import { put, setSetting, resetAll } from "../db.js";
 import { exportBackup, validateBackup, importBackup } from "../backup.js";
 import { h, fmtDate } from "../ui.js";
+import { itemSlot } from "../scoring.js";
 
 let pendingImport = null; // { obj, summary } after a file is picked
 let message = "";         // one-line status after export or import
@@ -37,7 +38,7 @@ export function render(root, ctx) {
     const isShower = item.id === SHOWER_ID;
     const idx = movable.indexOf(item);
     const open = editingItem === item.id;
-    const meta = [isShower ? "Drives the streak" : item.cadence === "daily" ? "Daily" : "Weekly",
+    const meta = [isShower ? "Drives the streak" : item.cadence === "daily" ? ({ am: "Morning", pm: "Night", any: "Daily" })[itemSlot(item)] : "Weekly",
       !isShower && item.cadence === "daily" && item.countsForFullRoutine ? "full routine" : null,
       `+${item.points}`, item.active ? null : "hidden"].filter(Boolean).join(" · ");
     const head = h("button.item-head", { "aria-expanded": String(open), onclick: () => { editingItem = open ? null : item.id; ctx.refresh(); } },
@@ -48,6 +49,9 @@ export function render(root, ctx) {
       onchange: (e) => saveItem({ ...item, cadence: e.target.value, countsForFullRoutine: e.target.value === "daily" && item.countsForFullRoutine }),
     }, h("option", { value: "daily" }, "Daily"), h("option", { value: "weekly" }, "Weekly"));
     cadence.value = item.cadence;
+    const slot = h("select", { "aria-label": "When", style: "width:auto", onchange: (e) => saveItem({ ...item, slot: e.target.value }) },
+      h("option", { value: "am" }, "🌅 Morning"), h("option", { value: "pm" }, "🌙 Night"), h("option", { value: "any" }, "Anytime"));
+    slot.value = itemSlot(item);
     return h("div.item-row.editing" + (item.active ? "" : ".hidden-item"),
       head,
       h("div.row",
@@ -59,6 +63,7 @@ export function render(root, ctx) {
         ? h("div.small.muted", { style: "margin-top:6px" }, "Built in. Drives the streak. Can't be hidden.")
         : [h("div.row",
             cadence,
+            item.cadence === "daily" ? slot : null,
             item.cadence === "daily"
               ? h("label.row.small", h("input", { type: "checkbox", checked: item.countsForFullRoutine,
                   onchange: (e) => saveItem({ ...item, countsForFullRoutine: e.target.checked }) }), "Full routine")
@@ -163,7 +168,10 @@ export function render(root, ctx) {
     h("div.card",
       h("div.seg", { role: "group", "aria-label": "Theme" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, label]) =>
         h("button", { "aria-pressed": String((settings.theme || "auto") === v), onclick: () => saveSetting("theme", v) }, label))),
-      h("p.small.muted", { style: "margin:6px 0 0" }, "Light is bright blue, Dark is deep blue. Auto follows your phone.")),
+      h("p.small.muted", { style: "margin:6px 0 0" }, "Light is bright blue, Dark is deep blue. Auto follows your phone."),
+      h("label.row.small", { style: "margin-top:10px" },
+        h("input", { type: "checkbox", checked: !!settings.showUpcoming, onchange: (e) => saveSetting("showUpcoming", e.target.checked) }),
+        "Show upcoming rewards on the calendar (off keeps them a surprise)")),
 
     h("h2", "Checklist"),
     h("div.card", rows, h("div.row", { style: "margin-top:10px" }, newName, h("button", { onclick: addItem }, "Add"))),

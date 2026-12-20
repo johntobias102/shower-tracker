@@ -4,7 +4,7 @@
 
 import { SHOWER_ID, RINSE_ID, RINSE_EVERY, POINTS, TAGS, TAG_GROUPS, MOODS, TEMPS, GEAR_CATEGORIES, GEAR_SUGGESTIONS, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
-import { addDays, showerTime, weeklyDoneOn } from "../scoring.js";
+import { addDays, showerTime, weeklyDoneOn, gearItems, itemSlot } from "../scoring.js";
 import { editableDays } from "./today.js";
 import { h, fmtDate, fmtTime as fmtTimeShort, dragToClose } from "../ui.js";
 
@@ -12,6 +12,8 @@ let celebrate = null; // set when a shower was just logged; played after the nex
 const pendingGear = {}; // date -> gear ids picked before the shower is logged
 let sheetFor = null;    // date whose "How was it?" sheet is open
 let addingTag = false;  // the custom tag input is showing
+let showTags = false;   // the tag section of the shower sheet is unfolded
+let gearFor = null;     // item id whose gear picker is open
 
 // Open the log sheet for a day (used by the calendar's door sheet too).
 export function openSheet(date) { sheetFor = date; }
@@ -41,8 +43,10 @@ export function render(root, { state, refresh, go, back }) {
   }
   const newEntry = (itemId) => {
     const e = { itemId, loggedAt: new Date().toISOString(), location: null };
-    // A new shower starts with your usual gear attached.
-    if (itemId === SHOWER_ID) e.gear = pendingGear[date] || gear.filter((g) => g.usual && !g.retired).map((g) => g.id);
+    // A new entry starts with the usual gear for that item attached.
+    const usual = gear.filter((g) => g.usual && !g.retired && gearItems(g, items).includes(itemId)).map((g) => g.id);
+    if (itemId === SHOWER_ID) e.gear = pendingGear[date] || usual;
+    else if (usual.length) e.gear = usual;
     // Seconds from opening the app to logging tonight's shower (Speed Logger badge).
     if (itemId === SHOWER_ID && isToday) e.secsToLog = Math.round((Date.now() - state.openedAt) / 1000);
     // Logging a past day: assume a 9 PM shower; "It was earlier" can change it.
@@ -201,7 +205,7 @@ export function render(root, { state, refresh, go, back }) {
         await updateFirstShower((e) => ({ ...e, tags: [...(e.tags || []), t.id] }));
       };
       const used = f.gear || [];
-      const shelfAll = gear.filter((g) => !g.retired || used.includes(g.id));
+      const shelfAll = gear.filter((g) => (!g.retired && gearItems(g, items).includes(SHOWER_ID)) || used.includes(g.id));
       const ce = (c) => GEAR_CATEGORIES.find((x) => x.id === c)?.emoji || "✨";
       // Tapping outside, dragging down, or Done all close it and keep a typed note.
       const dismiss = () => { if (note.value.trim() !== (f.note || "")) set({ note: note.value.trim() }); close(); };
@@ -226,11 +230,16 @@ export function render(root, { state, refresh, go, back }) {
                 h("button", { "aria-label": "Shorter", onclick: () => set({ minutes: Math.max(0, (f.minutes || 10) - 1) || null }) }, "−"),
                 h("b", f.minutes ? `${f.minutes} min` : "—"),
                 h("button", { "aria-label": "Longer", onclick: () => set({ minutes: Math.min(120, (f.minutes || 9) + 1) }) }, "+")))),
-          TAG_GROUPS.flatMap((g) => [h("div.lbl", g.label), h("div.chips", g.tags.map((id) => TAGS.find((t) => t.id === id)).filter(Boolean).map(tagChip))]),
-          h("div.lbl", "Yours"),
-          h("div.chips", (settings.customTags || []).map(tagChip),
-            addingTag ? null : h("button.chip.idea", { onclick: () => { addingTag = true; redraw(); } }, "+ Custom")),
-          addingTag ? h("div.row", { style: "margin-top:6px" }, tagInput, h("button", { onclick: addTag }, "Add")) : null,
+          h("button.fold-btn", { "aria-expanded": String(showTags), onclick: () => { showTags = !showTags; redraw(); } },
+            h("span.grow", "Tags", (f.tags || []).length ? h("span.muted", ` · ${(f.tags || []).map(tagLabel).join(", ")}`) : null),
+            h("span", { "aria-hidden": "true" }, showTags ? "⌃" : "⌄")),
+          showTags ? [
+            ...TAG_GROUPS.flatMap((g) => [h("div.lbl", g.label), h("div.chips", g.tags.map((id) => TAGS.find((t) => t.id === id)).filter(Boolean).map(tagChip))]),
+            h("div.lbl", "Yours"),
+            h("div.chips", (settings.customTags || []).map(tagChip),
+              addingTag ? null : h("button.chip.idea", { onclick: () => { addingTag = true; redraw(); } }, "+ Custom")),
+            addingTag ? h("div.row", { style: "margin-top:6px" }, tagInput, h("button", { onclick: addTag }, "Add")) : null,
+          ] : null,
           h("div.lbl", "Gear"),
           h("div.chips", shelfAll.map((g) => h("button.chip", {
             "aria-pressed": String(used.includes(g.id)),
@@ -258,7 +267,7 @@ export function render(root, { state, refresh, go, back }) {
   const first0 = showers[0];
   const picked = first0 ? (first0.gear || [])
     : (pendingGear[date] ||= gear.filter((g) => g.usual && !g.retired).map((g) => g.id));
-  const shelf = gear.filter((g) => !g.retired || picked.includes(g.id));
+  const shelf = gear.filter((g) => (!g.retired && gearItems(g, items).includes(SHOWER_ID)) || picked.includes(g.id));
   const catEmoji = (c) => GEAR_CATEGORIES.find((x) => x.id === c)?.emoji || "✨";
   const toggleGear = (id) => {
     if (first0) return updateFirstShower((e) => ({ ...e, gear: toggleIn(e.gear, id) }));
@@ -273,7 +282,8 @@ export function render(root, { state, refresh, go, back }) {
     else { pendingGear[date] = [...(pendingGear[date] || []), g.id]; await refresh(); }
   }
   const have = new Set(gear.filter((g) => !g.retired).map((g) => g.name.toLowerCase()));
-  const ideas = GEAR_SUGGESTIONS.filter(([n]) => !have.has(n.toLowerCase())).slice(0, shelf.length < 5 ? 8 - shelf.length : 0);
+  const showerCats = ["hair", "body", "sponge"];
+  const ideas = GEAR_SUGGESTIONS.filter(([n, c]) => showerCats.includes(c) && !have.has(n.toLowerCase())).slice(0, shelf.length < 4 ? 4 - shelf.length : 0);
   const gearCard = h("div.card.gear-pick",
     h("div.row", h("b.grow", first0 ? `Shower gear · ${picked.length}` : "Shower gear"),
       h("button.ghost", { onclick: () => go("gear") }, shelf.length ? "Manage" : "Scan or add")),
@@ -287,22 +297,49 @@ export function render(root, { state, refresh, go, back }) {
       ideas.map(([n, c]) => h("button.chip.idea", { onclick: () => quickAdd(n, c) }, `+ ${n}`))),
     !first0 && shelf.length ? h("p.small.muted", { style: "margin:6px 0 0" }, "Your usual gear is picked. It's saved when you log the shower.") : null);
 
-  // ---- Checklist ----
-  const list = h("ul.checklist", items.filter((i) => i.active && i.id !== SHOWER_ID).map((item) => {
-    const done = doneIds.has(item.id);
-    let sub = null;
+  // ---- Checklist, grouped by when you do it ----
+  const gearName = (id) => gear.find((g) => g.id === id)?.name;
+  const itemRow = (item) => {
+    const entry = entries.find((e) => e.itemId === item.id);
+    const done = !!entry;
+    const options = gear.filter((g) => !g.retired && gearItems(g, items).includes(item.id));
+    const usedIds = done ? entry.gear || [] : options.filter((g) => g.usual).map((g) => g.id);
+    const bits = [];
     if (item.cadence === "weekly") {
       const last = weeklyDoneOn(days, item.id, date);
-      sub = last ? `Weekly · done ${last === date ? "today" : fmtDate(last, { weekday: "short" })}` : "Weekly · due";
+      bits.push(last ? `Weekly · done ${last === date ? "today" : fmtDate(last, { weekday: "short" })}` : "Weekly · due");
     }
-    return h("li", h("button.check" + (done ? ".done" : ""), {
-      onclick: () => toggleItem(item.id),
-      "aria-pressed": String(done),
-    },
-      h("span.box", { "aria-hidden": "true" }, done ? "✓" : ""),
-      h("span.label", item.name, sub ? h("span.sub", sub) : null),
-      h("span.pts", `+${item.points}`)));
-  }));
+    if (usedIds.length) bits.push(usedIds.map(gearName).filter(Boolean).join(", "));
+    const li = h("li.check-li",
+      h("button.check" + (done ? ".done" : ""), { onclick: () => toggleItem(item.id), "aria-pressed": String(done) },
+        h("span.box", { "aria-hidden": "true" }, done ? "✓" : ""),
+        h("span.label", item.name, bits.length ? h("span.sub", bits.join(" · ")) : null),
+        h("span.pts", `+${item.points}`)),
+      options.length ? h("button.gear-btn", { "aria-label": `Gear for ${item.name}`, "aria-expanded": String(gearFor === item.id),
+        onclick: () => { gearFor = gearFor === item.id ? null : item.id; redraw(); } }, "🧴") : null);
+    if (gearFor !== item.id) return li;
+    // Pick which gear this entry used. Before it's checked, this changes the usual set.
+    const toggle = async (g) => {
+      if (done) return save(entries.map((e) => (e === entry ? { ...e, gear: toggleIn(e.gear, g.id) } : e)));
+      await put("gear", { ...g, usual: !g.usual });
+      await refresh();
+    };
+    return [li, h("li.item-gear",
+      h("div.small.muted", done ? "Used this time:" : "Usual gear (attached when you check it):"),
+      h("div.chips", options.map((g) => h("button.chip", { "aria-pressed": String(usedIds.includes(g.id)), onclick: () => toggle(g) },
+        `${GEAR_CATEGORIES.find((c) => c.id === g.category)?.emoji || "✨"} ${g.name}`))))];
+  };
+  const others = items.filter((i) => i.active && i.id !== SHOWER_ID);
+  const slots = [
+    ["🌅 Morning", others.filter((i) => i.cadence === "daily" && itemSlot(i) === "am")],
+    ["🌙 Night", others.filter((i) => i.cadence === "daily" && itemSlot(i) === "pm")],
+    ["Anytime", others.filter((i) => i.cadence === "daily" && itemSlot(i) === "any")],
+    ["Weekly", others.filter((i) => i.cadence !== "daily")],
+  ].filter(([, l]) => l.length);
+  const list = slots.map(([label, l]) => [
+    h("div.slot-head.small", label),
+    h("ul.checklist", l.flatMap((i) => [itemRow(i)].flat())),
+  ]);
 
   root.append(...[
     header,
@@ -315,9 +352,15 @@ export function render(root, { state, refresh, go, back }) {
     gearCard,
     h("div.row.section-head", h("h2.grow", "Routine"),
       h("span.small.muted", `${doneCount} of ${routine.length}${res?.fullRoutine ? ` · full routine +${POINTS.fullRoutine}` : ""}`)),
-    list,
+    ...list.flat(),
     sheet,
   ].filter(Boolean));
+
+  // Home's "🚿 Log" button: log the shower as soon as this screen opens.
+  if (state.autoLog === date) {
+    state.autoLog = null;
+    if (!showers.length) { toggleShower(); return; }
+  }
 
   // Play the celebration after the screen is drawn.
   if (celebrate && showers.length) {

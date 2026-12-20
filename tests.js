@@ -1,6 +1,6 @@
 // tests.js — scoring test cases. Run in the browser via tests.html,
 // or with Node: node tests-node.mjs
-import { computeAll, addDays, levelFor } from "./scoring.js";
+import { computeAll, addDays, levelFor, gearItems, itemSlot, spendByItem, runOutDate } from "./scoring.js";
 import { DEFAULT_ITEMS, DEFAULT_SETTINGS } from "./config.js";
 
 // The worked example in the brief predates the night mouthwash, so tests use the original list.
@@ -306,4 +306,18 @@ test("Mood, temperature, length and notes feed badges and progress", () => {
   const r = run(days, addDays(MON, 9));
   eq(!!r.badgeDates.steam_room && !!r.badgeDates.speedrun && !!r.badgeDates.diarist && !!r.badgeDates.mood_ring, true, "all four");
   eq(r.progress.hundred, [10, 100], "progress");
+});
+
+test("Gear: used-with guesses, per-item spend split, uses on any item, run-out date", () => {
+  const all = DEFAULT_ITEMS;
+  eq(gearItems({ category: "teeth", name: "Sensodyne" }, all), ["teeth_am", "teeth_pm"], "teeth");
+  eq(gearItems({ category: "teeth", name: "Listerine" }, all), ["mouthwash", "mouthwash_pm"], "mouthwash by name");
+  eq(gearItems({ category: "hair", name: "Shampoo" }, all), ["shower"], "hair");
+  eq(gearItems({ category: "teeth", name: "x", items: ["face"] }, all), ["face"], "stored wins");
+  eq(itemSlot({ id: "teeth_pm", name: "Brush teeth (night)" }), "pm", "slot");
+  const gear = [{ id: "p", category: "teeth", name: "Paste", purchases: [{ date: "2026-12-01", price: 10 }, { date: "2025-01-01", price: 99 }] }];
+  eq(spendByItem(gear, all, "2026-01-01", "2026-12-31"), { teeth_am: 5, teeth_pm: 5 }, "split");
+  eq(runOutDate({ purchases: [{ date: "2026-12-01" }], stock: 1 }, 30), "2027-01-30", "run-out with a spare");
+  const days = { [MON]: { date: MON, entries: [{ ...e("teeth_am", MON, "08:00"), gear: ["p"] }, { ...e("teeth_pm", MON), gear: ["p"] }, e("shower", MON)] } };
+  eq(run(days, MON).gearUse.p, 2, "two uses in a day");
 });

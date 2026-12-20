@@ -56,7 +56,7 @@ function showNext() {
   const close = () => { if (!closed) { closed = true; clearTimeout(timer); showNext(); } };
   const timer = setTimeout(close, 2800);
   layer.replaceChildren(
-    h("button.toast", { role: "status", onclick: close, "aria-label": `${card.title}. ${card.text}` },
+    h("button.toast", { role: "status", onclick: () => { close(); card.onclick?.(); }, "aria-label": `${card.title}. ${card.text}` },
       h("span.emoji", { "aria-hidden": "true" }, card.emoji),
       h("span.grow", h("b", card.title), h("small", card.text)))
   );

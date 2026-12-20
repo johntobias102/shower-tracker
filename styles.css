@@ -739,3 +739,29 @@ ul.log li.group { font-size: 11px; font-weight: 700; text-transform: uppercase; 
 .peek-ico.more { font-size: 15px; font-weight: 800; box-shadow: 0 0 0 3px var(--line); }
 .peek-name { font-size: 11px; text-align: center; line-height: 1.2; }
 .b-row .tier, .badge-sheet .tier { text-transform: none; letter-spacing: 0; font-size: 13px; }
+
+/* ---------- Day: time-of-day groups and gear per item ---------- */
+.slot-head { margin: 10px 4px -2px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }
+.check-li { display: flex; gap: 6px; align-items: stretch; }
+.check-li > .check { flex: 1; min-width: 0; }
+.gear-btn { margin: 8px 0; width: 48px; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); font-size: 20px; }
+.gear-btn[aria-expanded="true"] { border-color: var(--accent); }
+.item-gear { padding: 2px 6px 8px; }
+.fold-btn { width: 100%; justify-content: flex-start; background: none; color: var(--text); padding: 0 2px; margin-top: 10px; border-top: 1px solid var(--line); border-radius: 0; font-weight: 700; }
+.fold-btn .muted { font-weight: 400; }
+
+details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 4px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after { content: "⌄"; margin-left: auto; color: var(--muted); }
+details.fold[open] > summary::after { content: "⌃"; }
+details.fold[open] > summary { margin-bottom: 8px; }
+
+/* ---------- Home: quick log, recap ---------- */
+.quick-log { flex: 0 0 auto; min-height: 40px; padding: 0 14px; background: var(--accent); color: var(--on-accent); }
+.tonight-card { cursor: pointer; }
+.recap-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; text-align: center; }
+.recap-grid b { display: block; font-size: 20px; font-weight: 800; }
+.recap-grid span { font-size: 12px; color: var(--muted); }
+.door.future .face { opacity: .7; font-weight: 800; }
+
+div.event-card { display: flex; align-items: center; box-sizing: border-box; }

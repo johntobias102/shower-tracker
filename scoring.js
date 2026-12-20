@@ -129,6 +129,13 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     let points = 0, status = "none", broke = false;
     const add = (label, pts) => { if (pts) { breakdown.push({ label, pts }); points += pts; } };
 
+    // Gear: one use per logged entry that lists it (shower, brushing, face wash...).
+    for (const e of entries) for (const g of new Set(e.gear || [])) {
+      gearUse[g] = (gearUse[g] || 0) + 1;
+      gearLast[g] = key;
+      if (gearUse[g] >= 30) earn("loyal", key);
+    }
+
     if (showers.length) {
       // ---- Shower day ----
       started = true;
@@ -156,11 +163,6 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
       const rating = Math.max(0, ...showers.map((e) => e.rating || 0));
       if (rating) { ratedCount += 1; ratingSum += rating; }
       new Set(showers.flatMap((e) => e.tags || [])).forEach((t) => { tagCounts[t] = (tagCounts[t] || 0) + 1; });
-      new Set(showers.flatMap((e) => e.gear || [])).forEach((g) => {
-        gearUse[g] = (gearUse[g] || 0) + 1;
-        gearLast[g] = key;
-        if (gearUse[g] >= 30) earn("loyal", key);
-      });
       // Mood, water temperature, length and note (optional, on the first shower).
       const s0 = showers[0];
       if (s0.mood) moodCounts[s0.mood] = (moodCounts[s0.mood] || 0) + 1;
@@ -373,4 +375,55 @@ export function spending(gear, gearUse, totalShowers, today) {
   }
   if (totalShowers && out.allTime) out.perShower = out.allTime / totalShowers;
   return out;
+}
+
+// Which checklist items a piece of gear is used with. Stored as gear.items;
+// older gear falls back to a guess from its category and name.
+export function gearItems(g, items) {
+  if (Array.isArray(g.items)) return g.items;
+  const ids = new Set(items.map((i) => i.id));
+  const has = (...xs) => xs.filter((x) => ids.has(x));
+  const n = (g.name || "").toLowerCase();
+  if (/mouthwash|listerine|rinse|scope/.test(n)) return has("mouthwash", "mouthwash_pm");
+  if (/razor|blade|trimmer|shav/.test(n)) return has("shave");
+  if (/swab|q-tip|ear/.test(n)) return has("ears");
+  switch (g.category) {
+    case "teeth": return has("teeth_am", "teeth_pm");
+    case "face": case "skin": return has("face");
+    case "tools": return has("shave");
+    default: return has(SHOWER_ID);
+  }
+}
+
+// When an item is meant to be done: "am", "pm" or "any". Stored as item.slot;
+// older items fall back to a guess from the name.
+export function itemSlot(item) {
+  if (item.slot) return item.slot;
+  if (item.id === SHOWER_ID) return "any";
+  if (/morning|\bam\b/i.test(item.name)) return "am";
+  if (/night|evening|\bpm\b/i.test(item.name)) return "pm";
+  return "any";
+}
+
+// Spending split across checklist items: each purchase is shared evenly
+// between the items its gear is used with. { itemId: dollars } for [start, end].
+export function spendByItem(gear, items, start, end) {
+  const out = {};
+  for (const g of gear) {
+    const ids = gearItems(g, items);
+    if (!ids.length) continue;
+    for (const b of g.purchases || []) {
+      if (b.date < start || b.date > end) continue;
+      const share = (Number(b.price) || 0) / ids.length;
+      for (const id of ids) out[id] = (out[id] || 0) + share;
+    }
+  }
+  return out;
+}
+
+// When will this gear run out? Last purchase + its usual lifespan (needs 2+ buys).
+export function runOutDate(g, lasts) {
+  const buys = [...(g.purchases || [])].sort((a, b) => (a.date < b.date ? -1 : 1));
+  if (!lasts || !buys.length) return null;
+  return addDays(buys[buys.length - 1].date, lasts * (1 + (g.stock || 0)));
 }

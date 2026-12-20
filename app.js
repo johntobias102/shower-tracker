@@ -2,7 +2,7 @@
 
 import { APP_NAME, BADGES } from "./config.js";
 import { loadAll, put, setSetting } from "./db.js";
-import { computeAll, todayKey } from "./scoring.js";
+import { computeAll, todayKey, gearItems } from "./scoring.js";
 import { h, queueCard } from "./ui.js";
 import * as today from "./views/today.js";
 import * as stats from "./views/stats.js";
@@ -47,12 +47,20 @@ export async function refresh() {
 async function celebrateNew() {
   const { badgeDates, level } = state.result;
   const stored = state.data.badges;
+  const fresh = [];
   for (const b of BADGES) {
     if (badgeDates[b.id] && !stored[b.id]) {
       stored[b.id] = badgeDates[b.id];
       await put("badges", { badgeId: b.id, firstUnlockedAt: badgeDates[b.id] });
-      queueCard({ emoji: b.emoji, title: b.name, text: `Badge unlocked: ${b.rule.toLowerCase()}.` });
+      fresh.push(b);
     }
+  }
+  // One or two new badges get their own card; more (after an import or an
+  // update with new badges) get one summary card that opens the Badges tab.
+  if (fresh.length > 2) {
+    queueCard({ emoji: "🏅", title: `${fresh.length} new badges`, text: `${fresh.slice(0, 4).map((b) => b.emoji).join(" ")}… Tap to see them.`, onclick: () => go("badges") });
+  } else {
+    for (const b of fresh) queueCard({ emoji: b.emoji, title: b.name, text: `Badge unlocked: ${b.rule.toLowerCase()}.` });
   }
   const seen = state.data.settings.lastSeenLevel || 1;
   if (level.level > seen) {
@@ -187,6 +195,29 @@ async function start() {
     await setSetting("firstRunAt", new Date().toISOString());
   }
   if (isStandalone() && !s.installSeen) await setSetting("installSeen", true);
+  // One time: gear is now per item. Past showers carried every usual item
+  // (toothpaste too); move non-shower gear to that day's matching entries.
+  if (!s.gearMoved) {
+    const all = await loadAll();
+    for (const d of Object.values(all.days)) {
+      let changed = false;
+      const entries = d.entries.map((e) => ({ ...e }));
+      for (const e of entries.filter((x) => x.itemId === "shower")) {
+        const keep = [];
+        for (const id of e.gear || []) {
+          const g = all.gear.find((x) => x.id === id);
+          const forItems = g ? gearItems(g, all.items) : ["shower"];
+          if (forItems.includes("shower")) { keep.push(id); continue; }
+          changed = true;
+          for (const t of entries.filter((x) => forItems.includes(x.itemId)))
+            t.gear = [...new Set([...(t.gear || []), id])];
+        }
+        e.gear = keep;
+      }
+      if (changed) await put("days", { ...d, entries });
+    }
+    await setSetting("gearMoved", true);
+  }
   // One time: loofahs and sponges get their own category (they showed a razor).
   if (!s.spongeCategory) {
     for (const g of (await loadAll()).gear || [])

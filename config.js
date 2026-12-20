@@ -52,6 +52,8 @@ export const DEFAULT_SETTINGS = {
   theme: "auto",          // auto (follow the phone), light or dark
   bannerDismissedOn: null,
   reminderDone: false,    // hides the week-1 reminder card on Home
+  showUpcoming: false,    // calendar shows future days' rewards
+  recapDismissed: null,   // last Sunday whose weekly recap was closed
   inboxReadAt: null,      // ISO time the inbox was last opened
   customTags: [],         // [{ id, label }] tags the user adds in the log sheet
   editWindowBumped: false, // one-time move from the old default of 2 days to 3

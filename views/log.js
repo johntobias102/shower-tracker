@@ -10,7 +10,9 @@ let query = "";
 
 // One row per thing logged: { date, sort, kind, emoji, title, stars, lines[], open() }.
 function rows(state, go) {
-  const { days, skinChecks, gear, settings } = state.data;
+  const { days, skinChecks, gear, settings, items } = state.data;
+  const routine = items.filter((i) => i.active && i.cadence === "daily" && i.countsForFullRoutine && i.id !== SHOWER_ID);
+  const itemName = (id) => items.find((i) => i.id === id)?.name || id;
   const { result } = state;
   const allTags = [...TAGS, ...(settings.customTags || [])];
   const tagLabel = (id) => allTags.find((t) => t.id === id)?.label || id;
@@ -25,6 +27,12 @@ function rows(state, go) {
     const ev = eventFor(k);
     const door = ev && ev.days.find((x) => x.date === k);
     const er = ev && result.events[ev.id]?.days[k];
+    // The rest of the routine that day: "✓ 4 of 6 routine" (+ weekly extras).
+    const ids = new Set(entries.map((e) => e.itemId));
+    const doneR = routine.filter((i) => ids.has(i.id)).length;
+    const extras = [...ids].filter((id) => id !== SHOWER_ID && id !== RINSE_ID && !routine.some((i) => i.id === id)).map(itemName);
+    const routineLine = routine.length || extras.length
+      ? `✓ ${doneR} of ${routine.length} routine${result.dayResults[k]?.fullRoutine ? " · full" : ""}${extras.length ? ` · ${extras.join(", ")}` : ""}` : null;
     showers.forEach((s, i) => {
       const t = showerTime(s);
       const mood = MOODS.find((m) => m.id === s.mood);
@@ -35,15 +43,20 @@ function rows(state, go) {
         date: k, sort: t.toISOString(), kind: "shower", emoji: mood ? mood.emoji : "🚿",
         title: `${fmtDate(k, { weekday: "short" })} · ${fmtTime(t)}${i ? " · 2nd time" : ""}`,
         stars: s.rating || 0,
-        lines: [facts.join(" · "), [gearLine, doorLine].filter(Boolean).join(" · "), s.note ? `“${s.note}”` : null].filter(Boolean),
+        lines: [facts.join(" · "), [gearLine, doorLine].filter(Boolean).join(" · "), i === 0 ? routineLine : null, s.note ? `“${s.note}”` : null].filter(Boolean),
         search: [facts.join(" "), (s.gear || []).map((id) => gearById[id]?.name).join(" "), s.note || "", mood?.label || ""].join(" "),
         open: openDay(k),
       });
     });
+    // A day with routine items but no shower still shows up.
+    if (!showers.length && !entries.some((e) => e.itemId === RINSE_ID) && ids.size) {
+      out.push({ date: k, sort: k + "T19", kind: "shower", emoji: "🪥", title: `${fmtDate(k, { weekday: "short" })} · No shower`,
+        lines: [routineLine].filter(Boolean), search: "routine", open: openDay(k) });
+    }
     if (!showers.length && entries.some((e) => e.itemId === RINSE_ID)) {
       const counted = result.dayResults[k]?.status === "rinsed";
       out.push({ date: k, sort: k + "T20", kind: "shower", emoji: "🍃", title: `${fmtDate(k, { weekday: "short" })} · Light day`,
-        lines: [counted ? "Reward unlocked, streak held" : "Didn't count (one per week)"], search: "light day", open: openDay(k) });
+        lines: [counted ? "Reward unlocked, streak held" : "Didn't count (one per week)", routineLine].filter(Boolean), search: "light day", open: openDay(k) });
     }
   }
   for (const c of skinChecks) {

@@ -3,7 +3,7 @@
 // Tap a door for its sheet (reward, twist, log or light day); the day itself
 // is logged in views/day.js.
 
-import { SHIELDS, POINTS, RINSE_ID, eventFor } from "../config.js";
+import { SHIELDS, POINTS, RINSE_ID, BADGES, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
 import { addDays, parseKey, dateKey } from "../scoring.js";
 import { h, fmtDate, dragToClose } from "../ui.js";
@@ -28,6 +28,7 @@ export function render(root, ctx) {
   const { result, today } = state;
   const editable = editableDays(state);
   const openDay = (k) => { doorOpen = null; state.selectedDate = k; go("day"); };
+  const peek = !!settings.showUpcoming; // show future days' rewards (Settings → Look)
   const redraw = () => { root.replaceChildren(); render(root, ctx); };
 
   // ---- Backup reminder banner ----
@@ -62,7 +63,8 @@ export function render(root, ctx) {
 
   // ---- Week-1 reminder card: no reminder, no habit ----
   let reminderCard = null;
-  if (!settings.reminderDone && monthOffset === 0) {
+  // Hidden once you've set it, or once a 7-day streak shows the habit is there.
+  if (!settings.reminderDone && monthOffset === 0 && (result.longestStreak || 0) < 7) {
     reminderCard = h("div.card.reminder",
       h("div.row", h("span.ev-emoji", { "aria-hidden": "true" }, "⏰"),
         h("span.grow", h("b", "Set your daily reminder"), h("span.small.muted.block", "2 minutes in Shortcuts. It's the thing that keeps the streak going."))),
@@ -115,7 +117,7 @@ export function render(root, ctx) {
     if (r.door && st === "rinsed") { cls += ".rinsed"; face = "🍃"; label += ", light day"; }
     else if (r.door) { cls += ".open"; face = d.reward; label += ", logged"; }
     else if (isToday) { cls += ".tonight"; face = "✨"; label += ", today"; }
-    else if (future) { cls += ".future"; face = d.reward; label += ", coming up"; }
+    else if (future) { cls += ".future"; face = peek ? d.reward : "?"; label += ", coming up"; }
     else if (st === "shielded") { cls += ".shielded"; face = "🛡️"; label += ", shielded"; }
     else if (editable.includes(d.date)) { cls += ".closed"; face = "🎁"; label += ", not logged"; }
     else if (st === "missed") { cls += ".missed"; face = "·"; label += ", missed"; }
@@ -138,11 +140,13 @@ export function render(root, ctx) {
   // ---- Month shelf: each opened door's reward ----
   const shelf = ev && er.doors ? h("div.card.shelf-card",
     h("div.row", h("b.grow", `${ev.emoji} ${ev.name.replace(" Doors", "")} shelf`), h("span.small.muted", `${er.doors} of ${total}`)),
-    h("div.shelf", ev.days.map((d) => {
+    h("div.shelf", ev.days.filter((d) => peek || d.date <= today).map((d) => {
       const r = er.days[d.date] || {};
       const rinsed = result.dayResults[d.date]?.status === "rinsed";
       return h("span" + (r.door ? "" : ".x"), { title: fmtDate(d.date) }, r.door ? (rinsed ? "🍃" : d.reward) : d.reward);
-    }))) : null;
+    }),
+    !peek && ev.days.some((d) => d.date > today)
+      ? h("span.small.muted", ` + ${ev.days.filter((d) => d.date > today).length} surprises to come`) : null)) : null;
 
   const run = result.realRun % SHIELDS.earnEvery;
   const shieldLine = monthOffset !== 0 ? null
@@ -157,12 +161,46 @@ export function render(root, ctx) {
   const todayDay = monthOffset === 0 && ev && ev.days.find((d) => d.date === today);
   if (todayDay) {
     const r = er.days[today] || {};
-    tonight = h("button.event-card.tonight-card", { onclick: () => openDay(today) },
+    const showeredToday0 = (days[today]?.entries || []).some((e) => e.itemId === "shower");
+    tonight = h("div.event-card.tonight-card", { onclick: () => openDay(today), role: "button", tabindex: "0" },
       h("span.ev-emoji", { "aria-hidden": "true" }, r.door ? todayDay.reward : "✨"),
       h("span.grow",
         h("b", r.door ? "Today's shower is logged" : "Log today's shower"),
         h("span.sub", `Twist: ${todayDay.twist.text} ${r.star ? "· ⭐ done" : `· +${POINTS.eventStar} and a ⭐`}`)),
-      h("span", { "aria-hidden": "true" }, "›"));
+      // One tap: log the shower right here, then land on the day screen with its sheet.
+      showeredToday0 ? h("span", { "aria-hidden": "true" }, "›")
+        : h("button.quick-log", { onclick: (e) => { e.stopPropagation(); state.autoLog = today; openDay(today); } }, "🚿 Log"));
+  }
+
+  // ---- Sunday recap: the last 7 days, shown Sunday and Monday ----
+  let recap = null;
+  const dow = parseKey(today).getDay();
+  const recapEnd = dow === 0 ? today : dow === 1 ? addDays(today, -1) : null;
+  if (monthOffset === 0 && recapEnd && settings.recapDismissed !== recapEnd && Object.keys(days).length) {
+    const start = addDays(recapEnd, -6);
+    let showers = 0, pts = 0, done = 0, possible = 0;
+    const daily = state.data.items.filter((i) => i.active && i.cadence === "daily" && i.countsForFullRoutine);
+    for (let k = start; k <= recapEnd; k = addDays(k, 1)) {
+      const ids = new Set((days[k]?.entries || []).map((e) => e.itemId));
+      if (ids.has("shower")) showers++;
+      pts += result.dayResults[k]?.points || 0;
+      possible += daily.length; done += daily.filter((i) => ids.has(i.id)).length;
+    }
+    const spent = state.data.gear.flatMap((g) => g.purchases || []).filter((b) => b.date >= start && b.date <= recapEnd)
+      .reduce((a, b) => a + (Number(b.price) || 0), 0);
+    const prog = result.progress || {};
+    const close = Object.entries(prog).filter(([id, [have, need]]) => have < need && have > 0 && !state.data.badges[id] && !result.badgeDates[id])
+      .sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1])[0];
+    const closeBadge = close && BADGES.find((b) => b.id === close[0]);
+    recap = h("div.card.recap",
+      h("div.row", h("b.grow", `🗞️ Your week · ${fmtDate(start, { month: "short", day: "numeric" })} – ${fmtDate(recapEnd, { month: "short", day: "numeric" })}`),
+        h("button.ghost", { "aria-label": "Dismiss", onclick: async () => { await setSetting("recapDismissed", recapEnd); refresh(); } }, "✕")),
+      h("div.recap-grid",
+        h("div", h("b", `${showers}/7`), h("span", "showers")),
+        h("div", h("b", `${possible ? Math.round((done / possible) * 100) : 0}%`), h("span", "routine")),
+        h("div", h("b", pts.toLocaleString()), h("span", "points")),
+        h("div", h("b", "$" + Math.round(spent)), h("span", "gear"))),
+      closeBadge ? h("p.small", { style: "margin:8px 0 0" }, `Closest badge: ${closeBadge.emoji} ${closeBadge.name}, ${close[1][1] - close[1][0]} to go.`) : null);
   }
 
   // ---- Next month teaser (last stretch of the month) ----
@@ -206,14 +244,14 @@ export function render(root, ctx) {
     const behind = r.door
       ? (st === "rinsed" ? `Light day. ${dd.reward} is on your shelf.` : `Logged. ${dd.reward} is on your shelf.`)
       : canEdit ? `Reward: ${dd.reward}. It unlocks when you log ${k === today ? "today's" : "this day's"} shower.`
-      : k > today ? `Reward: ${dd.reward}. It unlocks when you log this day's shower.`
+      : k > today ? (peek ? `Reward: ${dd.reward}. It unlocks when you log this day's shower.` : "The reward is a surprise until the day comes. Log that day's shower to unlock it.")
       : st === "shielded" ? "A shield covered this day; the reward stayed locked." : "Not logged; the reward stayed locked.";
     doorSheet = h("div.sheet-layer", { onclick: (e) => { if (e.target.classList.contains("sheet-layer")) close(); } },
       h("div.sheet", { role: "dialog", "aria-label": `Day ${n}` },
         h("div.grab"),
         h("div.row", h("h2.grow", { style: "margin:0" }, fmtDate(k, { weekday: "long", month: "short", day: "numeric" })),
           h("span.small.muted", k === today ? "today" : fmtDate(k, { month: "short", day: "numeric" }))),
-        h("div.row", { style: "margin:10px 0" }, h("span", { style: "font-size:40px" }, r.door || canEdit || k > today ? dd.reward : "🔒"), h("span.grow.small", behind)),
+        h("div.row", { style: "margin:10px 0" }, h("span", { style: "font-size:40px" }, r.door || canEdit || (k > today && peek) ? dd.reward : k > today ? "🎁" : "🔒"), h("span.grow.small", behind)),
         h("div.twist" + (r.star ? ".done" : ""),
           h("span.grow", h("b", `Twist: ${dd.twist.text}`),
             h("span.sub", r.star ? `Done · +${POINTS.eventStar} and a ⭐` : canEdit || k > today ? `+${POINTS.eventStar} and a ⭐. Needs the full routine logged.` : "Not done")),
@@ -233,6 +271,7 @@ export function render(root, ctx) {
     top,
     riskCard,
     tonight,
+    recap,
     reminderCard,
     strip,
     grid,

@@ -3,7 +3,7 @@
 // gap), tags, month shelves, top badges and share cards.
 
 import { SHOWER_ID, TAGS, BADGES, EVENTS, GEAR_CATEGORIES } from "../config.js";
-import { addDays, dateKey, isMorning, parseKey, showerTime, spending } from "../scoring.js";
+import { addDays, dateKey, isMorning, parseKey, showerTime, spending, spendByItem } from "../scoring.js";
 import { shareCard } from "../share.js";
 import { h, fmtNum, fmtDate, fmtMoney } from "../ui.js";
 
@@ -125,12 +125,12 @@ export function render(root, ctx) {
   const ps = summarize(state, prevP.start, prevP.end);
   const perWeek = (x) => (x.elapsed ? (x.showers / x.elapsed) * 7 : 0);
   const avgR = (x) => (x.rated ? x.ratingSum / x.rated : null);
-  const trend = (now, before, { better = "up", digits = 1, unit = "" } = {}) => {
+  const trend = (now, before, { better = "up", digits = 1, unit = "", money = false } = {}) => {
     if (now === null || before === null || !ps.elapsed) return null;
     const d = now - before;
     if (Math.abs(d) < Math.pow(10, -digits) / 2) return h("em.flat", "same as last " + range);
     const good = (d > 0) === (better === "up");
-    return h("em" + (good ? ".up" : ".down"), `${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(digits)}${unit}`);
+    return h("em" + (good ? ".up" : ".down"), `${d > 0 ? "▲" : "▼"} ${money ? fmtMoney(Math.abs(d), true) : Math.abs(d).toFixed(digits) + unit}`);
   };
   const sp = spending(state.data.gear, result.gearUse, result.totalShowers, today);
   const usedGear = Object.keys(s.gear).length;
@@ -143,7 +143,7 @@ export function render(root, ctx) {
     tile(s.peakHour !== null ? hourLabel(s.peakHour) : "—", "Usual time"),
     tile(s.cold || s.hot ? `🥶 ${s.cold} · ♨️ ${s.hot}` : "—", "Cold vs hot"),
     tile(usedGear, "Gear used"),
-    tile(sp.perShower ? fmtMoney(sp.perShower) : "—", "Gear cost per use"));
+    tile(s.spendTotal && s.elapsed ? fmtMoney(s.spendTotal / s.elapsed) : "—", "Gear spend per day", trend(s.elapsed ? s.spendTotal / s.elapsed : null, ps.elapsed ? ps.spendTotal / ps.elapsed : null, { better: "down", money: true })));
 
   // ---- Routine breakdown: how often each item got done ----
   const { items } = state.data;
@@ -164,13 +164,25 @@ export function render(root, ctx) {
   const cats = GEAR_CATEGORIES.filter((c) => s.spend[c.id]).sort((a, b) => s.spend[b.id] - s.spend[a.id]);
   const maxSpend = Math.max(1, ...cats.map((c) => s.spend[c.id]));
   const spendCard = h("div.card",
-    h("div.row", h("b.grow", "Spending"), h("b", fmtMoney(s.spendTotal)), trend(s.spendTotal, ps.spendTotal, { better: "down", digits: 0, unit: "" })),
+    h("div.row", h("b.grow", "Spending"), h("b", fmtMoney(s.spendTotal)), trend(s.spendTotal, ps.spendTotal, { better: "down", money: true })),
     cats.length
       ? h("ul.bd", cats.map((c) => h("li",
           h("div.row", h("span.grow", `${c.emoji} ${c.label}`), h("b", fmtMoney(s.spend[c.id])),
             h("span.small.muted", { style: "min-width:64px;text-align:right" }, `${Math.round((s.spend[c.id] / s.spendTotal) * 100)}%`)),
           h("div.level-bar.thin", h("div", { style: `width:${(s.spend[c.id] / maxSpend) * 100}%` })))))
       : h("p.small.muted", "No gear bought in this period. Add purchases on the Gear tab."),
+    (() => {
+      // By checklist item: each purchase shared between the items its gear is used with.
+      const byItem = spendByItem(state.data.gear, items, p.start, p.end);
+      const rows = items.filter((i) => byItem[i.id]).sort((a, b) => byItem[b.id] - byItem[a.id]);
+      if (!rows.length) return null;
+      return [h("div.lbl", { style: "margin-top:10px" }, "By routine item"),
+        h("ul.bd", rows.map((i) => {
+          const n = i.id === SHOWER_ID ? s.showers : s.itemDays[i.id] || 0;
+          return h("li", h("div.row", h("span.grow", i.name), h("b", fmtMoney(byItem[i.id])),
+            h("span.small.muted", { style: "min-width:64px;text-align:right" }, n ? `${fmtMoney(byItem[i.id] / n)}/use` : "—")));
+        }))];
+    })(),
     (() => {
       // Average per month over the calendar days so far in this period.
       const end = p.end < today ? p.end : today;
@@ -240,12 +252,12 @@ export function render(root, ctx) {
          svgBox(bars(buckets.map(([label, lo, hi]) => ({ label, v: s.gaps.filter((g) => g >= lo && g < hi).length }))), 320, 130, "Gaps between showers")]
       : h("p.small.muted", "Two showers in this period are needed for this.");
   }
-  const rhythm = h("div.card", h("b", "Your rhythm"), modeSeg, rhythmBody);
+  const rhythm = h("details.card.fold", h("summary", h("b", "Your rhythm"), h("span.small.muted", s.showers ? ` · usually ${hourLabel(s.peakHour)}` : "")), modeSeg, rhythmBody);
 
   // ---- Month shelves and top badges ----
   const shelves = EVENTS.filter((ev) => result.events[ev.id]?.doors).reverse();
-  const shelfCard = shelves.length ? h("div.card",
-    h("b", "Shelves"),
+  const shelfCard = shelves.length ? h("details.card.fold",
+    h("summary", h("b", "Month shelves"), h("span.small.muted", ` · ${shelves.length}`)),
     h("ul.summary", shelves.map((ev) => {
       const er = result.events[ev.id];
       return h("li", h("span", { style: "font-size:22px" }, ev.emoji), h("span.grow", ev.name, h("span.small.muted.block",
@@ -267,8 +279,8 @@ export function render(root, ctx) {
 
   // ---- Ratings and tags ----
   const tagList = Object.entries(s.tags).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const ratings = h("div.card",
-    h("b", "Ratings and tags"),
+  const ratings = h("details.card.fold",
+    h("summary", h("b", "Tags and gear"), h("span.small.muted", tagList.length ? ` · ${tagList.length} tags` : "")),
     tagList.length
       ? h("div.chips", tagList.map(([id, n]) => h("span.chip", `${[...TAGS, ...(state.data.settings.customTags || [])].find((t) => t.id === id)?.label || id} × ${n}`)))
       : h("p.small.muted", "Rate and tag a shower from its day to see your top tags here."),

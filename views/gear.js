@@ -4,7 +4,7 @@
 
 import { GEAR_CATEGORIES, GEAR_SUGGESTIONS } from "../config.js";
 import { put, del } from "../db.js";
-import { addDays, spending } from "../scoring.js";
+import { addDays, spending, gearItems, runOutDate } from "../scoring.js";
 import { scanBarcode } from "../scanner.js";
 import { lookupBarcode } from "../lookup.js";
 import { displayCode } from "../barcode.js";
@@ -43,7 +43,7 @@ const priceValue = (text) => {
 
 export function render(root, ctx) {
   const { state, refresh, back } = ctx;
-  const { gear, days, skinChecks, settings } = state.data;
+  const { gear, days, skinChecks, settings, items } = state.data;
   const { gearUse, gearLast, totalShowers } = state.result;
   const spend = spending(gear, gearUse, totalShowers, state.today);
   const save = async (g) => { await put("gear", g); await refresh(); };
@@ -121,7 +121,12 @@ export function render(root, ctx) {
   const active = gear.filter((g) => !g.retired);
   const retired = gear.filter((g) => g.retired);
   const spares = active.reduce((a, g) => a + (g.stock || 0), 0);
-  const low = active.filter((g) => g.low && !(g.stock > 0));
+  // Run-out forecast from how long past purchases lasted (needs 2+ purchases).
+  const runOut = (g) => runOutDate(g, spend.perGear[g.id]?.lasts);
+  const soon = addDays(state.today, 10);
+  // ✕ on the To buy list snoozes the forecast until the next purchase moves it.
+  const runningOut = (g) => { const d = runOut(g); return !!d && d <= soon && !(g.snoozeTill && d <= g.snoozeTill); };
+  const low = active.filter((g) => (g.low && !(g.stock > 0)) || (!(g.stock > 0) && runningOut(g)));
   const summary = h("div.inv-kpis",
     h("button.kpi", { "aria-pressed": String(filter === "all"), onclick: () => { filter = "all"; redraw(); } }, h("b", active.length), h("span", "In use")),
     h("div.kpi", h("b", spares), h("span", "Spares")),
@@ -133,9 +138,10 @@ export function render(root, ctx) {
   const shopping = toBuy.length ? h("div.card.shop",
     h("b", `🛒 To buy (${toBuy.length})`),
     h("ul.shop-list", toBuy.map((g) => h("li.row",
-      h("span.grow", `${cat(g.category).emoji} ${g.name}`, h("span.small.muted", g.retired ? " · used up" : " · low")),
+      h("span.grow", `${cat(g.category).emoji} ${g.name}`, h("span.small.muted", g.retired ? " · used up"
+        : !g.low && runOut(g) ? ` · runs out ~${fmtDate(runOut(g), { month: "short", day: "numeric" })}` : " · low")),
       h("button.secondary", { onclick: () => { openId = g.id; restockFor = g.id; redraw(); } }, "＋ Bought"),
-      h("button.ghost", { "aria-label": `Not buying ${g.name} again`, onclick: () => save(g.retired ? { ...g, usual: false } : { ...g, low: false }) }, "✕"))))) : null;
+      h("button.ghost", { "aria-label": `Not buying ${g.name} again`, onclick: () => save(g.retired ? { ...g, usual: false } : { ...g, low: false, snoozeTill: runOut(g) }) }, "✕"))))) : null;
 
   // ---- Toolbar: scan, add, search ----
   const searchIn = h("input", { type: "search", placeholder: "Search gear", "aria-label": "Search gear", value: query,
@@ -161,7 +167,7 @@ export function render(root, ctx) {
     const chart = h("div");
     chart.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gear spending by month">${bars}</svg>`;
     spendCard = h("details.card.spend-fold",
-      h("summary", h("b", "Spending"), h("span.small.muted", ` · ${fmtMoney(spend.thisMonth)} this month · ${fmtMoney(spend.perShower || 0)} per use`)),
+      h("summary", h("b", "Spending"), h("span.small.muted", ` · ${fmtMoney(spend.thisMonth)} this month`)),
       h("div.small.muted", { style: "margin-top:8px" }, `Last month ${fmtMoney(spend.lastMonth)} · this year ${fmtMoney(spend.thisYear)} · all time ${fmtMoney(spend.allTime)}`),
       chart,
       h("p.small.muted", "By category: see Stats."));
@@ -171,6 +177,7 @@ export function render(root, ctx) {
   const overall = skinChecks.length ? skinChecks.reduce((s, c) => s + c.rating, 0) / skinChecks.length : null;
   const stockPill = (g) => g.retired ? h("span.pill.out", "Used up")
     : g.low && !(g.stock > 0) ? h("span.pill.low", "Low")
+    : runningOut(g) && !(g.stock > 0) ? h("span.pill.low", `~${fmtDate(runOut(g), { month: "short", day: "numeric" })}`)
     : g.stock > 0 ? h("span.pill", `+${g.stock} spare`)
     : null;
   const row = (g) => {
@@ -223,7 +230,14 @@ export function render(root, ctx) {
         `💵 ${fmtMoney(sp.total)} over ${sp.count} purchase${sp.count === 1 ? "" : "s"}`,
         sp.last ? ` · last ${fmtMoney(sp.last.price)}` : "",
         sp.perUse ? ` · ${fmtMoney(sp.perUse)} per use` : "",
-        sp.lasts ? ` · lasts ~${sp.lasts} days` : "") : null,
+        sp.lasts ? ` · lasts ~${sp.lasts} days` : "",
+        runOut(g) && !g.retired ? ` · runs out ~${fmtDate(runOut(g), { month: "short", day: "numeric" })}` : "") : null,
+      h("div.small.muted", "Used for"),
+      h("div.chips", items.filter((i) => i.active).map((i) => {
+        const on = gearItems(g, items).includes(i.id);
+        return h("button.chip", { "aria-pressed": String(on),
+          onclick: () => save({ ...g, items: on ? gearItems(g, items).filter((x) => x !== i.id) : [...gearItems(g, items), i.id] }) }, i.name);
+      })),
       skin ? h("div.small", `💆 Skin ${skin.avg.toFixed(1)}/5 while using it${overall ? ` (overall ${overall.toFixed(1)})` : ""}`) : null,
       g.retired ? null : h("div.row.inv-stock",
         h("span.grow.small", "Spares on the shelf"),

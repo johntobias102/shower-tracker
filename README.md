@@ -38,6 +38,15 @@ Shower is the built-in checklist item that keeps the streak (the day screen
 says so). Every other item adds points. Tapping Shower logs it and opens its
 details: mood, stars, water, length, tags, gear, note, time.
 
+## Gear per item
+
+Each piece of gear has a "Used for" list of checklist items (`gear.items`).
+Older gear without one is guessed from its category and name (`gearItems` in
+`scoring.js`). Checking an item attaches its usual gear, so cost per use and
+spending by item work for teeth, face and shaving gear too, not just showers.
+Gear with 2+ purchases gets a run-out date and lands on the To buy list 10
+days ahead.
+
 ## Light day
 
 On a day you can't shower, a light day unlocks the day's reward and holds the
@@ -102,6 +111,7 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.6.0 | Gear per checklist item (used-for, true cost per use, spend by item); run-out forecast on To buy; one-tap Log on Home; Morning/Night groups; Sunday recap; one card for 3+ new badges; Log shows routine items; tags and long Stats cards fold; future rewards hidden (Settings → Look). |
 | 1.5.1 | Badges get a List view like Poop Map's achievements (✓ date, Earned ×N, rarity on the right), Recently earned, rarity colors; Stats badge card shows recent badges. |
 | 1.5.0 | Shower is a checklist row again (it keeps the streak); Stats routine breakdown and spending by category; Gear as an inventory (spares, running low, to-buy list); badges as a medallion collection. |
 | 1.4.2 | Swipe down to close sheets; "doors" → days; full month and future months visible; loofah gets 🧽. |
