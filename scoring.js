@@ -2,7 +2,7 @@
 // from the raw day log, so edits and restored backups can never drift.
 // No DOM, no storage, no clock: "today" is passed in, which keeps it testable.
 
-import { POINTS, SHIELDS, SHOWER_ID, NIGHT_HOUR, LEVELS, LEVEL_STEP_AFTER_MAX, DEFAULT_SETTINGS } from "./config.js";
+import { POINTS, SHIELDS, SHOWER_ID, NIGHT_HOUR, LEVELS, LEVEL_STEP_AFTER_MAX, DEFAULT_SETTINGS, EVENTS } from "./config.js";
 
 // ---------- Dates (local calendar days) ----------
 
@@ -67,9 +67,11 @@ export function levelFor(points) {
  * @param {object} input.days        { "YYYY-MM-DD": { date, entries: [{itemId, loggedAt, actualTime}] } }
  * @param {Array}  input.skinChecks  [{ date }]
  * @param {object} input.settings    morningStart, morningEnd, maxShields
+ * @param {Array}  input.gear        [{ id, addedAt }]
+ * @param {Array}  input.events      event definitions (defaults to config EVENTS)
  * @param {string} input.today       "YYYY-MM-DD"
  */
-export function computeAll({ items, days, skinChecks = [], settings = {}, today }) {
+export function computeAll({ items, days, skinChecks = [], settings = {}, gear = [], events = EVENTS, today }) {
   settings = { ...DEFAULT_SETTINGS, ...settings };
   const itemById = Object.fromEntries(items.map((i) => [i.id, i]));
   const routineItems = items.filter((i) => i.active && i.cadence === "daily" && i.countsForFullRoutine);
@@ -78,10 +80,24 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, today 
   const badgeDates = {};
   const earn = (id, key) => { if (!badgeDates[id]) badgeDates[id] = key; };
 
+  // Event days by date, and per-event progress.
+  const eventDay = {};
+  const eventResults = {};
+  for (const ev of events) {
+    eventResults[ev.id] = { doors: 0, stars: 0, days: {} };
+    for (const d of ev.days) eventDay[d.date] = { ev, d };
+  }
+  const skinDates = new Set(skinChecks.map((c) => c.date));
+
+  // Gearhead: the 5th gear item added.
+  const byAdded = [...gear].sort((a, b) => (a.addedAt < b.addedAt ? -1 : 1));
+  if (byAdded.length >= 5) badgeDates.gearhead = dateKey(new Date(byAdded[4].addedAt));
+
   const keys = Object.keys(days).filter((k) => k <= today && (days[k].entries || []).length).sort();
   const result = {
     dayResults, totalPoints: 0, currentStreak: 0, longestStreak: 0,
     shields: SHIELDS.start, badgeDates, level: levelFor(0),
+    realRun: 0, events: eventResults, ratedCount: 0, ratingSum: 0, tagCounts: {}, gearUse: {}, gearLast: {},
   };
   if (!keys.length) return result;
 
@@ -91,6 +107,8 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, today 
   let prevStatus = null, prevBroke = false;
   let total = 0, totalShowers = 0, nightShowers = 0, morningShowers = 0;
   let fullRun = 0, teethRun = 0, shaveCount = 0, earsCount = 0;
+  let ratedCount = 0, ratingSum = 0;
+  const tagCounts = {}, gearUse = {}, gearLast = {};
 
   for (let key = keys[0]; key <= today; key = addDays(key, 1)) {
     const entries = (days[key] && days[key].entries) || [];
@@ -120,6 +138,19 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, today 
         if (isMorning(e, settings)) morningShowers += 1;
         if (showerTime(e).getHours() >= NIGHT_HOUR) nightShowers += 1;
       });
+      // Optional rating, tags and gear live on the shower entries.
+      const rating = Math.max(0, ...showers.map((e) => e.rating || 0));
+      if (rating) { ratedCount += 1; ratingSum += rating; }
+      new Set(showers.flatMap((e) => e.tags || [])).forEach((t) => { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+      new Set(showers.flatMap((e) => e.gear || [])).forEach((g) => {
+        gearUse[g] = (gearUse[g] || 0) + 1;
+        gearLast[g] = key;
+        if (gearUse[g] >= 30) earn("loyal", key);
+      });
+      if ((tagCounts.cold_finish || 0) >= 10) earn("polar_bear", key);
+      if ((tagCounts.singing || 0) >= 10) earn("concert_hall", key);
+      if (ratedCount >= 30) earn("critic", key);
+
       if (prevStatus === "shielded") earn("shield_saver", key);
       if (prevBroke) earn("comeback_kid", key);
       if (showers.length >= 2) earn("double_dip", key);
@@ -146,6 +177,22 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, today 
     const fullRoutine = routineItems.length > 0 && routineItems.every((i) => done.has(i.id));
     if (fullRoutine) add("Full routine", POINTS.fullRoutine);
 
+    // ---- Event door (opened by any shower) and star (the day's twist) ----
+    let event = null;
+    if (eventDay[key]) {
+      const { ev, d } = eventDay[key];
+      const door = showers.length > 0;
+      const star = door && twistMet(d.twist, { key, showers, done, fullRoutine, skinDates, settings });
+      if (star) add("Event star", POINTS.eventStar);
+      const er = eventResults[ev.id];
+      er.days[key] = { door, star };
+      if (door) er.doors += 1;
+      if (star) er.stars += 1;
+      if (ev.doorsBadge && er.doors >= ev.doorsBadge.need) earn(ev.doorsBadge.id, key);
+      if (ev.starsBadge && er.stars >= ev.days.length) earn(ev.starsBadge.id, key);
+      event = { id: ev.id, door, star };
+    }
+
     // ---- Badge counters ----
     fullRun = fullRoutine ? fullRun + 1 : 0;
     teethRun = done.has("teeth_am") && done.has("teeth_pm") ? teethRun + 1 : 0;
@@ -168,7 +215,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, today 
     if (totalShowers >= 100) earn("hundred", key);
 
     total += points;
-    dayResults[key] = { points, breakdown, status, streak, shields, showers: showers.length, fullRoutine };
+    dayResults[key] = { points, breakdown, status, streak, shields, showers: showers.length, fullRoutine, event };
     if (status !== "pending" && status !== "none") { prevStatus = status; prevBroke = broke; }
     else if (status === "none" && key !== today) { prevStatus = null; prevBroke = false; }
   }
@@ -181,9 +228,27 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, today 
     currentStreak: streak,
     longestStreak: longest,
     shields,
+    realRun,          // real shower days in a row toward the next shield
     level: levelFor(total),
+    ratedCount, ratingSum, tagCounts, gearUse, gearLast,
   });
   return result;
+}
+
+// Did this day meet an event twist?
+export function twistMet(tw, { key, showers, done, fullRoutine, skinDates, settings }) {
+  switch (tw.type) {
+    case "any": return showers.length > 0;
+    case "before": return showers.some((e) => minutesOfDay(e) < hhmm(tw.time));
+    case "morning": return showers.some((e) => isMorning(e, settings));
+    case "tag": return showers.some((e) => (e.tags || []).includes(tw.tag));
+    case "item": return done.has(tw.item);
+    case "fullRoutine": return fullRoutine;
+    case "rated": return showers.some((e) => e.rating > 0);
+    case "gearCount": return new Set(showers.flatMap((e) => e.gear || [])).size >= tw.n;
+    case "skin": return skinDates.has(key);
+    default: return false;
+  }
 }
 
 // Is a weekly item done on any of the 7 days ending on `key`?

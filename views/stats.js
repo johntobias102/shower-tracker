@@ -1,6 +1,6 @@
 // views/stats.js — calendar heat map, streaks, month comparison, weekly points, morning vs night.
 
-import { SHOWER_ID } from "../config.js";
+import { SHOWER_ID, TAGS } from "../config.js";
 import { addDays, dateKey, isMorning, parseKey } from "../scoring.js";
 import { h, fmtNum } from "../ui.js";
 
@@ -91,6 +91,15 @@ export function render(root, ctx) {
         h("div.grow", h("div", { style: "font-size:28px;font-weight:700" }, thisM), h("div.small.muted", "This month")),
         h("div.grow", h("div", { style: "font-size:28px;font-weight:700" }, lastM), h("div.small.muted", "Last month")))),
     h("div.card", h("b", "Points by week"), chart),
+    h("div.card",
+      h("b", "Shower ratings"),
+      result.ratedCount
+        ? [h("div.row", { style: "margin-top:8px" },
+            h("div.grow", h("div", { style: "font-size:28px;font-weight:700" }, `${(result.ratingSum / result.ratedCount).toFixed(1)} ★`), h("div.small.muted", "Average")),
+            h("div.grow", h("div", { style: "font-size:28px;font-weight:700" }, result.ratedCount), h("div.small.muted", "Rated showers"))),
+           h("div.chips", Object.entries(result.tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) =>
+             h("span.chip", `${TAGS.find((t) => t.id === id)?.label || id} × ${n}`)))]
+        : h("p.small.muted", "Rate a shower on Today to see averages and your top tags here.")),
     h("div.card",
       h("b", "Morning vs night showers"),
       h("div.split", total

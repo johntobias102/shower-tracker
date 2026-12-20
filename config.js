@@ -5,7 +5,7 @@
 export const APP_NAME = "Shower Tracker";
 
 // Bump when the IndexedDB layout changes, and add a step in db.js migrate().
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2; // v2 added the gear store
 
 // The built-in shower item. It cannot be removed and is the only streak driver.
 export const SHOWER_ID = "shower";
@@ -17,6 +17,7 @@ export const POINTS = {
   secondShower: 10,     // one extra shower per day, no streak or bonus
   fullRoutine: 15,      // every daily routine item done that day
   newItem: 5,           // points for an item the user adds
+  eventStar: 10,        // completing an event's daily twist
 };
 
 // Streak shields (defaults).
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS = {
   editWindowDays: 2,      // today plus this many past days are editable
   maxShields: 3,
   reminderTime: "21:30",  // shown in the reminder guide only
+  riskTime: "21:00",      // Today turns urgent after this if you haven't showered
   lastCallTime: "23:00",
   backupReminderDays: 14,
   includePhotosInBackup: true,
@@ -72,24 +74,101 @@ export const LEVELS = [
 export const LEVEL_STEP_AFTER_MAX = 4000;
 
 // Badges. The rule logic lives in scoring.js under the same id.
+// tier: common, rare, epic or legendary (shown on the badge).
 export const BADGES = [
-  { id: "first_rinse",    emoji: "💧", name: "First Rinse",     rule: "Log your first shower" },
-  { id: "three_peat",     emoji: "🔥", name: "Three-Peat",      rule: "3-day streak" },
-  { id: "week_clean",     emoji: "🧼", name: "Week Clean",      rule: "7-day streak" },
-  { id: "fortnight",      emoji: "🫧", name: "Fortnight Fresh", rule: "14-day streak" },
-  { id: "monthly",        emoji: "🛁", name: "Monthly Squeaky", rule: "30-day streak" },
-  { id: "century",        emoji: "💯", name: "Century Soak",    rule: "100-day streak" },
-  { id: "night_owl",      emoji: "🦉", name: "Night Owl",       rule: "30 showers after 6 PM" },
-  { id: "early_bird",     emoji: "🐦", name: "Early Bird",      rule: "First morning shower" },
-  { id: "morning_person", emoji: "🌅", name: "Morning Person",  rule: "10 morning showers" },
-  { id: "full_send",      emoji: "✅", name: "Full Send",       rule: "Full routine in one day" },
-  { id: "routine_machine", emoji: "🤖", name: "Routine Machine", rule: "Full routine 7 days in a row" },
-  { id: "shield_saver",   emoji: "🛡️", name: "Shield Saver",    rule: "A shield saves your streak" },
-  { id: "comeback_kid",   emoji: "🔁", name: "Comeback Kid",    rule: "Shower the day after a streak breaks" },
-  { id: "double_dip",     emoji: "✌️", name: "Double Dip",      rule: "Two showers in one day" },
-  { id: "pearly_whites",  emoji: "🦷", name: "Pearly Whites",   rule: "Both teeth items 14 days in a row" },
-  { id: "smooth",         emoji: "🪒", name: "Smooth Operator", rule: "10 shaves or trims" },
-  { id: "ears_club",      emoji: "👂", name: "Clean Ears Club", rule: "10 ear cleans" },
-  { id: "skin_diary",     emoji: "📸", name: "Skin Diary",      rule: "4 weekly skin check-ins" },
-  { id: "hundred",        emoji: "🏆", name: "Hundred Club",    rule: "100 lifetime showers" },
+  { id: "first_rinse",    emoji: "💧", tier: "common",    name: "First Rinse",     rule: "Log your first shower" },
+  { id: "three_peat",     emoji: "🔥", tier: "common",    name: "Three-Peat",      rule: "3-day streak" },
+  { id: "week_clean",     emoji: "🧼", tier: "common",    name: "Week Clean",      rule: "7-day streak" },
+  { id: "fortnight",      emoji: "🫧", tier: "rare",      name: "Fortnight Fresh", rule: "14-day streak" },
+  { id: "monthly",        emoji: "🛁", tier: "epic",      name: "Monthly Squeaky", rule: "30-day streak" },
+  { id: "century",        emoji: "💯", tier: "legendary", name: "Century Soak",    rule: "100-day streak" },
+  { id: "night_owl",      emoji: "🦉", tier: "rare",      name: "Night Owl",       rule: "30 showers after 6 PM" },
+  { id: "early_bird",     emoji: "🐦", tier: "common",    name: "Early Bird",      rule: "First morning shower" },
+  { id: "morning_person", emoji: "🌅", tier: "epic",      name: "Morning Person",  rule: "10 morning showers" },
+  { id: "full_send",      emoji: "✅", tier: "common",    name: "Full Send",       rule: "Full routine in one day" },
+  { id: "routine_machine", emoji: "🤖", tier: "rare",     name: "Routine Machine", rule: "Full routine 7 days in a row" },
+  { id: "shield_saver",   emoji: "🛡️", tier: "common",    name: "Shield Saver",    rule: "A shield saves your streak" },
+  { id: "comeback_kid",   emoji: "🔁", tier: "common",    name: "Comeback Kid",    rule: "Shower the day after a streak breaks" },
+  { id: "double_dip",     emoji: "✌️", tier: "rare",      name: "Double Dip",      rule: "Two showers in one day" },
+  { id: "pearly_whites",  emoji: "🦷", tier: "rare",      name: "Pearly Whites",   rule: "Both teeth items 14 days in a row" },
+  { id: "smooth",         emoji: "🪒", tier: "rare",      name: "Smooth Operator", rule: "10 shaves or trims" },
+  { id: "ears_club",      emoji: "👂", tier: "rare",      name: "Clean Ears Club", rule: "10 ear cleans" },
+  { id: "skin_diary",     emoji: "📸", tier: "common",    name: "Skin Diary",      rule: "4 weekly skin check-ins" },
+  { id: "hundred",        emoji: "🏆", tier: "epic",      name: "Hundred Club",    rule: "100 lifetime showers" },
+  { id: "polar_bear",     emoji: "🥶", tier: "epic",      name: "Polar Bear",      rule: "10 cold finishes" },
+  { id: "concert_hall",   emoji: "🎤", tier: "rare",      name: "Concert Hall",    rule: "10 singing showers" },
+  { id: "critic",         emoji: "⭐", tier: "rare",      name: "Shower Critic",   rule: "Rate 30 showers" },
+  { id: "gearhead",       emoji: "🧰", tier: "common",    name: "Gearhead",        rule: "5 gear items in rotation" },
+  { id: "loyal",          emoji: "🤝", tier: "epic",      name: "Brand Loyal",     rule: "Use the same gear on 30 showers" },
+  { id: "fresh_start",    emoji: "🎆", tier: "epic",      name: "Fresh Start",     rule: "Open 25 doors in Fresh Start January" },
+  { id: "perfect_jan",    emoji: "🌟", tier: "legendary", name: "Perfect January", rule: "Earn all 31 stars in Fresh Start January" },
+];
+
+// ---------- Shower rating tags (optional, after logging) ----------
+export const TAGS = [
+  { id: "cold_finish",  label: "🥶 Cold finish" },
+  { id: "hair_wash",    label: "🧴 Hair wash" },
+  { id: "quick",        label: "⚡ Quick rinse" },
+  { id: "marathon",     label: "⏳ Marathon" },
+  { id: "post_workout", label: "🏋️ Post-workout" },
+  { id: "singing",      label: "🎤 Concert" },
+  { id: "thoughts",     label: "💭 Shower thoughts" },
+  { id: "steam",        label: "♨️ Extra steamy" },
+  { id: "sick",         label: "🤒 Under the weather" },
+  { id: "away",         label: "🧳 Away game" },
+];
+
+// ---------- Gear: the products and tools you shower with ----------
+export const GEAR_CATEGORIES = [
+  { id: "hair",  emoji: "🧴", label: "Hair" },
+  { id: "body",  emoji: "🧼", label: "Body" },
+  { id: "face",  emoji: "🫧", label: "Face" },
+  { id: "skin",  emoji: "💆", label: "Skin care" },
+  { id: "teeth", emoji: "🪥", label: "Teeth" },
+  { id: "tools", emoji: "🪒", label: "Tools" },
+  { id: "other", emoji: "✨", label: "Other" },
+];
+// One-tap suggestions on an empty gear shelf.
+export const GEAR_SUGGESTIONS = [
+  ["Shampoo", "hair"], ["Conditioner", "hair"], ["Body wash", "body"], ["Loofah", "tools"],
+  ["Face wash", "face"], ["Moisturizer", "skin"], ["Razor", "tools"], ["Toothpaste", "teeth"],
+];
+
+// ---------- Events: a door a day, opened by showering ----------
+// Twist types (checked in scoring.js): any, before (time), morning, tag, item,
+// fullRoutine, rated, gearCount (n items), skin (skin check-in that day).
+const JAN_TWISTS = [
+  { type: "any",         text: "Shower on New Year's Day" },
+  { type: "tag",         tag: "cold_finish", text: "Finish with 30 seconds cold (tag Cold finish)" },
+  { type: "skin",        text: "Do a skin check-in" },
+  { type: "before",      time: "22:00", text: "Shower before 10 PM" },
+  { type: "fullRoutine", text: "Do the full routine" },
+  { type: "tag",         tag: "hair_wash", text: "Wash your hair (tag Hair wash)" },
+  { type: "rated",       text: "Rate tonight's shower" },
+  { type: "item",        item: "face", text: "Wash your face" },
+  { type: "gearCount",   n: 2, text: "Use at least 2 gear items" },
+  { type: "tag",         tag: "singing", text: "Sing (tag Concert)" },
+];
+function buildDays(start, count, twists, rewards) {
+  const [y, m, d] = start.split("-").map(Number);
+  return Array.from({ length: count }, (_, i) => {
+    const dt = new Date(y, m - 1, d + i, 12);
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    // Sundays are always skin check-in days; otherwise rotate through the twists.
+    const twist = i === 0 ? twists[0] : dt.getDay() === 0 ? twists[2] : twists[1 + ((i - 1) % (twists.length - 1))];
+    return { date: key, twist, reward: rewards[i % rewards.length] };
+  });
+}
+export const EVENTS = [
+  {
+    id: "fresh-start-2027",
+    name: "Fresh Start January",
+    emoji: "🎆",
+    start: "2027-01-01",
+    teaserDays: 14,     // show a "starts soon" card this many days before
+    doorsBadge: { id: "fresh_start", need: 25 },
+    starsBadge: { id: "perfect_jan" },
+    days: buildDays("2027-01-01", 31, JAN_TWISTS,
+      ["🎆", "❄️", "⛄", "🧣", "🧤", "☕", "🏔️", "🛷", "🌨️", "🔥", "🍲", "🧦", "🌙", "⭐", "🎿", "🦭", "🐧", "🍵", "🕯️", "🌲", "🧊", "🎇", "🫖", "🧸", "🌌", "🦌", "🥣", "🛁", "🪵", "🌅", "🏆"]),
+  },
 ];

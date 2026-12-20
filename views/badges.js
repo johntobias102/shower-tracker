@@ -15,6 +15,7 @@ export function render(root, { state }) {
     h("div.badge" + (isEarned ? "" : ".locked"),
       h("div.emoji", { "aria-hidden": "true" }, b.emoji),
       h("b", b.name),
+      h("span.tier." + b.tier, b.tier),
       h("span", isEarned ? fmtDate(stored[b.id] || badgeDates[b.id], { month: "short", day: "numeric", year: "numeric" }) : b.rule));
 
   root.append(

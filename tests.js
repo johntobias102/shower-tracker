@@ -149,3 +149,67 @@ test("Skin Diary after 4 check-ins", () => {
   const skin = ["2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22"].map((date) => ({ date }));
   eq(run(log(MON, [[["shower"]]]), MON, { skinChecks: skin }).badgeDates.skin_diary, "2026-11-22", "date");
 });
+
+// ---- Gear, tags, ratings, events, shield progress ----
+const withExtras = (date, extra) => { const x = e("shower", date); return { ...x, ...extra }; };
+
+test("Shield progress: realRun counts real shower days toward the next shield", () => {
+  eq(run(log(MON, showerDays(4)), addDays(MON, 3)).realRun, 4, "after 4");
+  eq(run(log(MON, [...showerDays(4), []]), addDays(MON, 4)).realRun, 4, "today pending keeps it");
+  eq(run(log(MON, [...showerDays(4), [], [["shower"]]]), addDays(MON, 5)).realRun, 1, "miss resets");
+});
+test("Ratings and tags are counted per shower day", () => {
+  const days = { [MON]: { date: MON, entries: [withExtras(MON, { rating: 4, tags: ["cold_finish", "singing"] })] } };
+  const r = run(days, MON);
+  eq([r.ratedCount, r.ratingSum, r.tagCounts.cold_finish], [1, 4, 1], "counts");
+});
+test("Polar Bear after 10 cold finishes", () => {
+  const days = {};
+  for (let i = 0; i < 10; i++) { const d = addDays(MON, i); days[d] = { date: d, entries: [withExtras(d, { tags: ["cold_finish"] })] }; }
+  eq(run(days, addDays(MON, 9)).badgeDates.polar_bear, addDays(MON, 9), "date");
+});
+test("Gear use counts and Brand Loyal at 30", () => {
+  const days = {};
+  for (let i = 0; i < 30; i++) { const d = addDays(MON, i); days[d] = { date: d, entries: [withExtras(d, { gear: ["g1", "g2"] })] }; }
+  const r = run(days, addDays(MON, 29));
+  eq(r.gearUse.g1, 30, "uses"); eq(r.gearLast.g2, addDays(MON, 29), "last used");
+  eq(r.badgeDates.loyal, addDays(MON, 29), "loyal");
+});
+test("Gearhead on the 5th gear item", () => {
+  const gear = [1, 2, 3, 4, 5].map((n) => ({ id: "g" + n, addedAt: new Date(2026, 11, n, 12).toISOString() }));
+  eq(run(log(MON, [[["shower"]]]), MON, { gear }).badgeDates.gearhead, "2026-12-05", "date");
+});
+test("Event: shower opens the door, twist earns a star worth 10", () => {
+  const events = [{ id: "t", start: MON, doorsBadge: { id: "fresh_start", need: 2 }, starsBadge: { id: "perfect_jan" }, days: [
+    { date: MON, twist: { type: "before", time: "22:00" } },
+    { date: addDays(MON, 1), twist: { type: "tag", tag: "hair_wash" } },
+    { date: addDays(MON, 2), twist: { type: "gearCount", n: 2 } },
+  ] }];
+  const days = log(MON, [[["shower", "21:00"]], [["shower", "23:00"]], []]);
+  const r = run(days, addDays(MON, 2), { events });
+  eq(r.dayResults[MON].points, 50 + 1 + 10, "day 1 points with star");
+  eq(r.events.t.days[addDays(MON, 1)], { door: true, star: false }, "day 2 door no star");
+  eq([r.events.t.doors, r.events.t.stars], [2, 1], "totals");
+  eq(r.badgeDates.fresh_start, addDays(MON, 1), "doors badge");
+  eq(r.badgeDates.perfect_jan, undefined, "no stars badge");
+});
+test("Event twists: item, fullRoutine, rated, skin, morning", () => {
+  const tw = (type, extra = {}) => ({ type, ...extra });
+  const events = [{ id: "t", days: [
+    { date: MON, twist: tw("item", { item: "face" }) },
+    { date: addDays(MON, 1), twist: tw("fullRoutine") },
+    { date: addDays(MON, 2), twist: tw("rated") },
+    { date: addDays(MON, 3), twist: tw("skin") },
+    { date: addDays(MON, 4), twist: tw("morning") },
+  ] }];
+  const days = log(MON, [
+    [["shower"], ["face"]],
+    [["shower"], ["teeth_am"], ["teeth_pm"], ["mouthwash"], ["face"]],
+    [["shower"]],
+    [["shower"]],
+    [["shower", "08:00"]],
+  ]);
+  days[addDays(MON, 2)].entries[0].rating = 3;
+  const r = run(days, addDays(MON, 4), { events, skinChecks: [{ date: addDays(MON, 3) }] });
+  eq(r.events.t.stars, 5, "all five stars");
+});

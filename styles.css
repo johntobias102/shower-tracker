@@ -342,3 +342,60 @@ ol.steps li { margin: 6px 0; line-height: 1.4; }
 .firstrun { text-align: center; padding-top: 20px; }
 .firstrun img { width: 96px; height: 96px; border-radius: 22px; }
 .firstrun ol { text-align: left; }
+
+/* ---------- Streak at risk ---------- */
+.risk { background: var(--miss-soft); color: var(--miss); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 8px; }
+.risk b { display: block; font-size: 16px; }
+.risk .small { color: var(--text); margin-top: 2px; }
+.ring-wrap.at-risk .ring-track { stroke: var(--miss); opacity: .5; animation: pulse 1.6s ease-in-out infinite; }
+.ring-wrap.at-risk .shower-btn { border-color: var(--miss); }
+@keyframes pulse { 50% { opacity: .15; } }
+
+/* ---------- Shield progress ---------- */
+.shield-progress { text-align: center; margin: -4px 0 8px; }
+.dots { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+.dots span { width: 12px; height: 12px; border-radius: 50%; background: var(--line); }
+.dots span.on { background: var(--shield); }
+
+/* ---------- Event card and calendar ---------- */
+.event-card {
+  width: 100%; min-height: 60px; margin: 8px 0; padding: 8px 14px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--card));
+  color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  text-align: left; font-weight: 500; justify-content: flex-start; gap: 12px;
+}
+.event-card .grow { flex: 1; min-width: 0; }
+.event-card .sub { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.ev-emoji { font-size: 30px; }
+.back { margin-left: -8px; }
+.doors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 14px 0; }
+.door {
+  position: relative; aspect-ratio: 1; padding: 0; flex-direction: column;
+  background: var(--card); color: var(--text); border: 2px solid var(--line); border-radius: 12px;
+}
+.door .num { position: absolute; top: 3px; left: 6px; font-size: 11px; color: var(--muted); font-weight: 600; }
+.door .face { font-size: 26px; }
+.door .star { position: absolute; top: -6px; right: -6px; font-size: 14px; }
+.door.open { background: var(--accent-soft); border-color: var(--accent); }
+.door.future { opacity: .45; }
+.door.today { border-color: var(--good); }
+.door.picked { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+/* ---------- After-shower card: rating, tags, gear ---------- */
+.rate { display: flex; gap: 4px; margin: 6px 0 10px; }
+.rate button { flex: 1; font-size: 26px; padding: 0; background: transparent; color: var(--shield); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chip { min-height: 40px; padding: 0 12px; background: var(--bg); color: var(--text); border: 1px solid var(--line); font-weight: 500; font-size: 14px; border-radius: 20px; }
+.chip[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ---------- Gear ---------- */
+.gear-item { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.gear-item:last-child { border-bottom: 0; }
+.gear-emoji { font-size: 28px; width: 36px; text-align: center; }
+
+/* ---------- Badge tiers ---------- */
+.badge .tier { display: inline-block; margin-top: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.tier.common { color: var(--muted); }
+.tier.rare { color: var(--accent); }
+.tier.epic { color: #a855f7; }
+.tier.legendary { color: var(--shield); }

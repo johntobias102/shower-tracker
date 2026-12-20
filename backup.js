@@ -64,6 +64,7 @@ export function validateBackup(obj) {
   if (!obj || typeof obj !== "object" || !obj.stores) return { ok: false, error: "This isn't a backup file." };
   if (typeof obj.schemaVersion !== "number") return { ok: false, error: "The backup has no schema version." };
   if (obj.schemaVersion > SCHEMA_VERSION) return { ok: false, error: "This backup is from a newer version of the app. Update first." };
+  if (!obj.stores.gear) obj.stores.gear = []; // v1 backups predate gear
   for (const name of STORES) {
     if (!Array.isArray(obj.stores[name])) return { ok: false, error: `The backup is missing "${name}".` };
   }
@@ -84,6 +85,7 @@ export function validateBackup(obj) {
       skinChecks: obj.stores.skinChecks.length,
       photos: obj.stores.skinChecks.filter((c) => c.photo).length,
       badges: obj.stores.badges.length,
+      gear: obj.stores.gear.length,
     },
   };
 }
@@ -103,12 +105,13 @@ export async function importBackup(obj, mode) {
   }
 
   // Merge
-  const [items, days, skin, badges] = await Promise.all(["items", "days", "skinChecks", "badges"].map(getAll));
+  const [items, days, skin, badges, gear] = await Promise.all(["items", "days", "skinChecks", "badges", "gear"].map(getAll));
   const byKey = (arr, k) => Object.fromEntries(arr.map((x) => [x[k], x]));
   const dayMap = byKey(days, "date");
   const mergedDays = incoming.days.filter((d) => !dayMap[d.date] || newestStamp(d) > newestStamp(dayMap[d.date]));
   const itemIds = new Set(items.map((i) => i.id));
   const skinIds = new Set(skin.map((c) => c.id));
+  const gearIds = new Set(gear.map((g) => g.id));
   const badgeMap = byKey(badges, "badgeId");
   const mergedBadges = incoming.badges.filter((b) => !badgeMap[b.badgeId] || b.firstUnlockedAt < badgeMap[b.badgeId].firstUnlockedAt);
   return putMany({
@@ -116,5 +119,6 @@ export async function importBackup(obj, mode) {
     items: incoming.items.filter((i) => !itemIds.has(i.id)),
     skinChecks: incoming.skinChecks.filter((c) => !skinIds.has(c.id)),
     badges: mergedBadges,
+    gear: incoming.gear.filter((g) => !gearIds.has(g.id)),
   });
 }

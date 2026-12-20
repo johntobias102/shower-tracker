@@ -102,7 +102,7 @@ export function render(root, ctx) {
     importCard = h("div.card.stack",
       h("b", "Backup found"),
       h("div.small", `Exported ${s.exportedAt ? new Date(s.exportedAt).toLocaleString() : "unknown"}`),
-      h("div.small.muted", `${s.days} days (${s.firstDay ? fmtDate(s.firstDay) + " – " + fmtDate(s.lastDay) : "none"}), ${s.showers} showers, ${s.items} checklist items, ${s.skinChecks} skin check-ins (${s.photos} photos), ${s.badges} badges.`),
+      h("div.small.muted", `${s.days} days (${s.firstDay ? fmtDate(s.firstDay) + " – " + fmtDate(s.lastDay) : "none"}), ${s.showers} showers, ${s.items} checklist items, ${s.skinChecks} skin check-ins (${s.photos} photos), ${s.gear} gear, ${s.badges} badges.`),
       h("div.row",
         h("button.danger.grow", { onclick: () => doImport("replace") }, "Replace all"),
         h("button.grow", { onclick: () => doImport("merge") }, "Merge")),
@@ -133,11 +133,13 @@ export function render(root, ctx) {
 
     h("h2", "Checklist"),
     h("div.card", rows, h("div.row", { style: "margin-top:10px" }, newName, h("button", { onclick: addItem }, "Add"))),
+    h("button.secondary", { style: "width:100%;margin-top:4px", onclick: () => ctx.go("gear") }, "🧰 Gear shelf"),
 
     h("h2", "Rules"),
     h("div.card",
       timeField("Morning bonus starts", "morningStart"),
       timeField("Morning bonus ends", "morningEnd"),
+      timeField("Streak-at-risk alert from", "riskTime"),
       numField("Editable past days", "editWindowDays", 0, 7),
       numField("Max shields", "maxShields", 1, 10),
       h("p.small.muted", "Every change recomputes all points, streaks, shields and badges from your log.")),

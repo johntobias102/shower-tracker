@@ -1,8 +1,8 @@
 // views/today.js — the nightly logging screen. Tap Shower, tap extras, close the app.
 
-import { SHOWER_ID, POINTS } from "../config.js";
+import { SHOWER_ID, POINTS, SHIELDS, TAGS, EVENTS, GEAR_CATEGORIES } from "../config.js";
 import { put } from "../db.js";
-import { addDays, showerTime, weeklyDoneOn } from "../scoring.js";
+import { addDays, showerTime, weeklyDoneOn, parseKey } from "../scoring.js";
 import { h, fmtDate } from "../ui.js";
 
 let celebrate = null; // set when a shower was just logged; played after the next render
@@ -13,8 +13,8 @@ export function editableDays(state) {
   return Array.from({ length: n + 1 }, (_, i) => addDays(state.today, -n + i));
 }
 
-export function render(root, { state, refresh }) {
-  const { items, days, settings } = state.data;
+export function render(root, { state, refresh, go }) {
+  const { items, days, settings, gear } = state.data;
   const { result } = state;
   const date = state.selectedDate;
   const editable = editableDays(state);
@@ -30,6 +30,8 @@ export function render(root, { state, refresh }) {
   }
   const newEntry = (itemId) => {
     const e = { itemId, loggedAt: new Date().toISOString(), location: null };
+    // A new shower starts with your usual gear attached.
+    if (itemId === SHOWER_ID) e.gear = gear.filter((g) => g.usual && !g.retired).map((g) => g.id);
     // Logging a past day: assume a 9 PM shower; "It was earlier" can change it.
     if (!isToday && itemId === SHOWER_ID) {
       const [y, m, d] = date.split("-").map(Number);
@@ -62,6 +64,14 @@ export function render(root, { state, refresh }) {
     const first = showers[0];
     await save(entries.map((e) => (e === first ? { ...e, actualTime: new Date(y, m - 1, d, hh, mm).toISOString() } : e)));
   }
+
+  // Change the first shower entry (rating, tags, gear live there).
+  async function updateFirstShower(fn) {
+    const first = showers[0];
+    if (!first) return;
+    await save(entries.map((e) => (e === first ? fn({ ...e }) : e)));
+  }
+  const toggleIn = (arr = [], v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   // ---- Backup reminder banner ----
   const lastBackup = settings.lastExportAt || settings.firstRunAt;
@@ -96,6 +106,26 @@ export function render(root, { state, refresh }) {
   const doneCount = routine.filter((i) => doneIds.has(i.id)).length;
   const R = 104, C = 2 * Math.PI * R;
   const frac = routine.length ? doneCount / routine.length : 0;
+  // ---- Streak at risk: today, no shower yet, past riskTime ----
+  const now = new Date();
+  const [rh, rm] = settings.riskTime.split(":").map(Number);
+  const atRisk = isToday && !showers.length && result.currentStreak > 0 && now.getHours() * 60 + now.getMinutes() >= rh * 60 + rm;
+  let riskCard = null;
+  if (atRisk) {
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const mins = Math.max(0, Math.ceil((midnight - now) / 60000));
+    const left = `${Math.floor(mins / 60)}h ${mins % 60}m`;
+    const shieldUsedYesterday = result.dayResults[addDays(date, -1)]?.status === "shielded";
+    const cover = shieldUsedYesterday
+      ? "Your shield already covered yesterday. Miss tonight and the streak resets."
+      : result.shields > 0
+        ? `A shield would cover a miss (${result.shields} held), but the streak won't grow.`
+        : "No shields left. Miss tonight and it resets to 0.";
+    riskCard = h("div.risk", { role: "alert" },
+      h("b", `⏰ ${left} left to save your ${result.currentStreak}-day streak`),
+      h("div.small", cover));
+  }
+
   const ring = h("div");
   ring.innerHTML = `<svg viewBox="0 0 220 220" width="220" height="220" aria-hidden="true">
       <circle class="ring-track" cx="110" cy="110" r="${R}" fill="none" stroke-width="10"/>
@@ -110,7 +140,7 @@ export function render(root, { state, refresh }) {
   },
     h("span.big", { "aria-hidden": "true" }, showers.length ? "✓" : "🚿"),
     h("span", showers.length ? (showers.length > 1 ? "2 showers" : "Showered") : showerName));
-  const wrap = h("div.ring-wrap", ring.firstElementChild, btn);
+  const wrap = h("div.ring-wrap" + (atRisk ? ".at-risk" : ""), ring.firstElementChild, btn);
 
   // ---- Shower time and second shower ----
   let timeRow = null;
@@ -129,6 +159,70 @@ export function render(root, { state, refresh }) {
     h("div.kpi", h("b", res ? res.points : 0), h("span", isToday ? "Points today" : "Points")),
     h("div.kpi", h("b", `🔥 ${res && res.status !== "pending" ? res.streak : result.currentStreak}`), h("span", "Streak")),
     h("div.kpi", h("b", `🛡️ ${res ? res.shields : result.shields}`), h("span", "Shields")));
+
+  // ---- Progress to the next shield ----
+  const shieldsNow = res ? res.shields : result.shields;
+  const run = isToday ? result.realRun : null;
+  const shieldLine = run === null ? null
+    : shieldsNow >= settings.maxShields
+      ? h("p.center.small.muted", `🛡️ Shields full (${shieldsNow}/${settings.maxShields})`)
+      : h("div.shield-progress",
+          h("div.small.muted", `🛡️ ${run % SHIELDS.earnEvery} of ${SHIELDS.earnEvery} shower days to your next shield`),
+          h("div.dots", Array.from({ length: SHIELDS.earnEvery }, (_, i) => h("span" + (i < run % SHIELDS.earnEvery ? ".on" : "")))));
+
+  // ---- Event card (during an event, or a teaser before it starts) ----
+  let eventCard = null;
+  for (const ev of EVENTS) {
+    const last = ev.days[ev.days.length - 1].date;
+    const teaserFrom = addDays(ev.start, -ev.teaserDays);
+    if (state.today < teaserFrom || state.today > last) continue;
+    const er = result.events[ev.id];
+    const todayDay = ev.days.find((d) => d.date === date);
+    const open = () => go("event");
+    if (todayDay) {
+      const dr = er.days[date] || {};
+      const n = ev.days.indexOf(todayDay) + 1;
+      eventCard = h("button.event-card", { onclick: open },
+        h("span.ev-emoji", { "aria-hidden": "true" }, dr.door ? todayDay.reward : "🚪"),
+        h("span.grow",
+          h("b", `${ev.name} · Day ${n}`),
+          h("span.sub", `Twist: ${todayDay.twist.text} ${dr.star ? "⭐ done" : `(+${POINTS.eventStar})`}`)),
+        h("span.small.muted", `${er.doors}/${ev.days.length}`));
+    } else if (state.today < ev.start) {
+      const daysLeft = Math.round((parseKey(ev.start) - parseKey(state.today)) / 864e5);
+      eventCard = h("button.event-card", { onclick: open },
+        h("span.ev-emoji", { "aria-hidden": "true" }, ev.emoji),
+        h("span.grow", h("b", ev.name), h("span.sub", `Starts in ${daysLeft} day${daysLeft === 1 ? "" : "s"}. A door a day, opened by your shower.`)));
+    }
+  }
+
+  // ---- After the shower: optional rating, tags and gear ----
+  let after = null;
+  if (showers.length) {
+    const first = showers[0];
+    const usedGear = first.gear || [];
+    const shelf = gear.filter((g) => !g.retired || usedGear.includes(g.id));
+    const catEmoji = (c) => GEAR_CATEGORIES.find((x) => x.id === c)?.emoji || "✨";
+    after = h("div.card.after",
+      h("b", "How was it?"), h("span.small.muted", " optional"),
+      h("div.rate", [1, 2, 3, 4, 5].map((n) => h("button", {
+        "aria-label": `${n} star${n > 1 ? "s" : ""}`,
+        "aria-pressed": String((first.rating || 0) >= n),
+        onclick: () => updateFirstShower((e) => ({ ...e, rating: e.rating === n ? 0 : n })),
+      }, (first.rating || 0) >= n ? "★" : "☆"))),
+      h("div.chips", TAGS.map((t) => h("button.chip", {
+        "aria-pressed": String((first.tags || []).includes(t.id)),
+        onclick: () => updateFirstShower((e) => ({ ...e, tags: toggleIn(e.tags, t.id) })),
+      }, t.label))),
+      h("div.row", { style: "margin-top:12px" }, h("b.grow", "Gear used"),
+        h("button.ghost", { onclick: () => go("gear") }, shelf.length ? "Manage" : "+ Add gear")),
+      shelf.length
+        ? h("div.chips", shelf.map((g) => h("button.chip", {
+            "aria-pressed": String(usedGear.includes(g.id)),
+            onclick: () => updateFirstShower((e) => ({ ...e, gear: toggleIn(e.gear, g.id) })),
+          }, `${catEmoji(g.category)} ${g.name}`)))
+        : h("p.small.muted", "Track the shampoo, body wash and tools you use. Mark your usual gear and it attaches to every shower."));
+  }
 
   // ---- Checklist ----
   const list = h("ul.checklist", items.filter((i) => i.active && i.id !== SHOWER_ID).map((item) => {
@@ -150,10 +244,14 @@ export function render(root, { state, refresh }) {
   root.append(...[
     banner,
     chips,
+    riskCard,
     h("div.hero", wrap, timeRow),
     h("p.center.small.muted", `${doneCount} of ${routine.length} routine items${res?.fullRoutine ? ` · full routine +${POINTS.fullRoutine}` : ""}`),
     kpis,
+    shieldLine,
+    eventCard,
     list,
+    after,
   ].filter(Boolean));
 
   // Play the celebration after the screen is drawn.

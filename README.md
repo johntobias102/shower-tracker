@@ -15,10 +15,18 @@ stays in IndexedDB on the phone.
 | `backup.js` | Export to one JSON file (share sheet or download) and import (Replace or Merge). |
 | `app.js` | Startup, tabs, recompute on every change, midnight rollover, update bar. |
 | `ui.js` | DOM helper and the one-at-a-time celebration card. |
-| `views/*.js` | One module per screen: Today, Stats, Badges, Skin, Settings. |
+| `views/*.js` | One module per screen: Today, Stats, Badges, Skin, Settings, plus Gear and Event (opened from Today). |
 | `sw.js` | Offline cache. **Bump `CACHE` on every deploy** so phones get the update bar. |
 | `tests.html` / `tests.js` | Scoring tests in the browser. `node tests-node.mjs` runs the same tests in a terminal. |
 | `tools/make_icons.py` | Regenerates the PNG icons (Python standard library only). |
+
+## Events
+
+Events live in `EVENTS` in `config.js`: a start date, one twist per day, a
+reward emoji per door, and two badges. Any shower opens the day's door; doing
+the twist earns a star worth `POINTS.eventStar`. To add the next event, copy
+the January block, change the id, name, dates and twists, and add its badges
+to `BADGES`.
 
 ## Renaming
 

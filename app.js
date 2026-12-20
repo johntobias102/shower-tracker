@@ -9,8 +9,11 @@ import * as stats from "./views/stats.js";
 import * as badges from "./views/badges.js";
 import * as skin from "./views/skin.js";
 import * as settings from "./views/settings.js";
+import * as gear from "./views/gear.js";
+import * as event from "./views/event.js";
 
-const VIEWS = { today, stats, badges, skin, settings };
+const VIEWS = { today, stats, badges, skin, settings, gear, event };
+const TABS = ["today", "stats", "badges", "skin", "settings"]; // gear and event open from Today
 const view = document.getElementById("view");
 const tabbar = document.querySelector(".tabbar");
 
@@ -21,6 +24,7 @@ export const state = {
   today: todayKey(),
   selectedDate: todayKey(), // the day shown on Today (can be a past day in the edit window)
   tab: "today",
+  lastTab: "today",    // where Back goes from gear and event
 };
 
 const isStandalone = () =>
@@ -29,8 +33,8 @@ const isStandalone = () =>
 // Reload the log, recompute, celebrate anything new, and redraw the current screen.
 export async function refresh() {
   state.data = await loadAll();
-  const { items, days, skinChecks, settings: s } = state.data;
-  state.result = computeAll({ items, days, skinChecks, settings: s, today: state.today });
+  const { items, days, skinChecks, settings: s, gear: g } = state.data;
+  state.result = computeAll({ items, days, skinChecks, settings: s, gear: g, today: state.today });
   await celebrateNew();
   render();
 }
@@ -58,17 +62,21 @@ function render() {
   const s = state.data.settings;
   if (!s.installSeen && !isStandalone()) return renderFirstRun();
   tabbar.hidden = false;
+  const current = TABS.includes(state.tab) ? state.tab : state.lastTab;
   tabbar.querySelectorAll("button").forEach((b) =>
-    b.setAttribute("aria-current", b.dataset.tab === state.tab ? "page" : "false"));
+    b.setAttribute("aria-current", b.dataset.tab === current ? "page" : "false"));
   view.replaceChildren();
-  VIEWS[state.tab].render(view, { state, refresh, go });
+  VIEWS[state.tab].render(view, { state, refresh, go, back: () => go(state.lastTab) });
 }
 
 export function go(tab) {
   if (!VIEWS[tab]) tab = "today";
   if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
+  if (TABS.includes(state.tab) && !TABS.includes(tab)) state.lastTab = state.tab;
+  const keepDay = state.tab !== "today" && !TABS.includes(state.tab); // coming back from gear/event
   state.tab = tab;
-  if (tab === "today") state.selectedDate = state.today;
+  VIEWS[tab].onEnter?.(); // let a screen reset its own state when opened
+  if (tab === "today" && !keepDay) state.selectedDate = state.today;
   window.scrollTo(0, 0);
   render();
 }
@@ -110,6 +118,12 @@ function scheduleMidnight() {
   midnightTimer = setTimeout(checkDate, next - n);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkDate(); });
+
+// Keep the "streak at risk" countdown fresh while Today is open.
+setInterval(() => {
+  const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
+  if (state.result && state.tab === "today" && !document.hidden && !typing) render();
+}, 60000);
 window.addEventListener("pageshow", checkDate);
 
 // ---------- Service worker and the "Update ready" bar ----------

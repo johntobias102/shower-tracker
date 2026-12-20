@@ -46,7 +46,9 @@ function showNext() {
   const card = queue.shift();
   if (!card) { showing = false; layer.hidden = true; layer.replaceChildren(); return; }
   showing = true;
-  const close = () => showNext();
+  let closed = false;
+  const close = () => { if (!closed) { closed = true; clearTimeout(timer); showNext(); } };
+  const timer = setTimeout(close, 5000); // closes on its own so it never blocks the top of the screen
   layer.replaceChildren(
     h("div.celebrate", { role: "status" },
       h("div.emoji", card.emoji),
