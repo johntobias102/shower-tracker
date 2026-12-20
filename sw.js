@@ -1,6 +1,6 @@
 // sw.js — caches every app file so the app works offline.
 // Bump CACHE on every deploy; the page then shows "Update ready, tap to reload".
-const CACHE = "shower-tracker-v3";
+const CACHE = "shower-tracker-v4";
 
 const FILES = [
   "./",
@@ -30,7 +30,8 @@ const FILES = [
 
 self.addEventListener("install", (event) => {
   // No skipWaiting here: the new version waits until the user taps the update bar.
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
+  // cache: "reload" skips Safari's HTTP cache, so a new version never stores old files.
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))));
 });
 
 self.addEventListener("activate", (event) => {

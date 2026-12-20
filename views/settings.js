@@ -7,6 +7,7 @@ import { h, fmtDate } from "../ui.js";
 
 let pendingImport = null; // { obj, summary } after a file is picked
 let message = "";         // one-line status after export or import
+let updateMsg = "";       // result of "Check for updates"
 
 const fmt12 = (hhmm) => {
   const [hh, mm] = hhmm.split(":").map(Number);
@@ -110,6 +111,21 @@ export function render(root, ctx) {
       h("button.ghost", { onclick: () => { pendingImport = null; refresh(); } }, "Cancel"));
   }
 
+  // Ask GitHub Pages for a newer version right now.
+  async function checkUpdate() {
+    const reg = state.swReg || (await navigator.serviceWorker?.getRegistration());
+    if (!reg) { updateMsg = "Updates need the installed app (HTTPS)."; return refresh(); }
+    updateMsg = "Checking…"; refresh();
+    try { await reg.update(); } catch { updateMsg = "Couldn't reach the server. Try again online."; return refresh(); }
+    const waiting = reg.waiting || (await new Promise((res) => {
+      const w = reg.installing;
+      if (!w) return res(null);
+      w.addEventListener("statechange", () => { if (w.state === "installed") res(w); else if (w.state === "redundant") res(null); });
+    }));
+    if (waiting) { updateMsg = "Update found. Reloading…"; refresh(); waiting.postMessage("SKIP_WAITING"); }
+    else { updateMsg = "You're on the latest version."; refresh(); }
+  }
+
   async function doReset() {
     if (!confirm("Delete every shower, check-in, photo and badge on this phone?")) return;
     if (!confirm("Really reset? This can't be undone without a backup.")) return;
@@ -175,6 +191,17 @@ export function render(root, ctx) {
     h("h2", "Danger zone"),
     h("div.card", h("button.danger", { style: "width:100%", onclick: doReset }, "Reset all data")),
 
+    h("div.card.stack",
+      h("div.row", h("span.grow.small", "App version"), h("b.small", { id: "app-version" }, "…")),
+      h("button.secondary", { onclick: checkUpdate }, "Check for updates"),
+      updateMsg ? h("div.small.muted", updateMsg) : null),
     h("p.small.muted.center", `${APP_NAME} · data stays on this phone · `, h("a", { href: "tests.html" }, "scoring tests")),
   ].filter(Boolean));
+
+  // Show the active offline cache name, e.g. "v4".
+  if (window.caches) caches.keys().then((keys) => {
+    const v = keys.filter((k) => k.startsWith("shower-tracker-")).sort().pop();
+    const el = document.getElementById("app-version");
+    if (el) el.textContent = v ? v.replace("shower-tracker-", "") : "not installed";
+  });
 }

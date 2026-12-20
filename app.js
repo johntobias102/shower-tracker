@@ -136,7 +136,8 @@ function setupServiceWorker() {
     bar.hidden = false;
     bar.onclick = () => worker.postMessage("SKIP_WAITING");
   };
-  navigator.serviceWorker.register("sw.js").then((reg) => {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+    state.swReg = reg;
     if (reg.waiting && hadController) showUpdate(reg.waiting);
     reg.addEventListener("updatefound", () => {
       const w = reg.installing;
