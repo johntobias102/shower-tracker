@@ -40,7 +40,7 @@ export function inboxItems(state) {
     const next = eventFor(addDays(last, 1));
     const left = Math.round((parseKey(last) - parseKey(today)) / 864e5) + 1;
     if (next && left <= 12) out.push({ date: today, kind: "streak", emoji: next.emoji, title: `${next.name} starts in ${left} day${left === 1 ? "" : "s"}`,
-      text: next.doorsBadge ? `Open ${next.doorsBadge.need} doors for the badge.` : "New doors, new twists." });
+      text: next.doorsBadge ? `Log ${next.doorsBadge.need} days for the badge.` : "New rewards, new twists." });
   }
 
   // Year in review, Dec 26 – Jan 7.

@@ -5,7 +5,7 @@ import { SHOWER_ID, RINSE_ID, RINSE_EVERY, POINTS, TAGS, TAG_GROUPS, MOODS, TEMP
 import { put, setSetting } from "../db.js";
 import { addDays, showerTime, weeklyDoneOn } from "../scoring.js";
 import { editableDays } from "./today.js";
-import { h, fmtDate, fmtTime as fmtTimeShort } from "../ui.js";
+import { h, fmtDate, fmtTime as fmtTimeShort, dragToClose } from "../ui.js";
 
 let celebrate = null; // set when a shower was just logged; played after the next render
 const pendingGear = {}; // date -> gear ids picked before the shower is logged
@@ -97,8 +97,8 @@ export function render(root, { state, refresh, go, back }) {
     h("h1", { style: "margin-bottom:4px" }, isToday ? "Today" : fmtDate(date, { weekday: "long", month: "long", day: "numeric" })),
     isToday ? h("p.small.muted", { style: "margin:0 0 8px" }, fmtDate(date, { weekday: "long", month: "long", day: "numeric" })) : null);
   const twistCard = evDay ? h("div.twist" + (evRes.star ? ".done" : ""),
-    h("span.ev-emoji", { "aria-hidden": "true" }, evRes.door ? evDay.reward : "🚪"),
-    h("span.grow", h("b", `Door ${ev.days.indexOf(evDay) + 1} · ${ev.name}`),
+    h("span.ev-emoji", { "aria-hidden": "true" }, evRes.door ? evDay.reward : "🎁"),
+    h("span.grow", h("b", `Day ${ev.days.indexOf(evDay) + 1} · ${ev.name}`),
       h("span.sub", `Twist: ${evDay.twist.text}`)),
     h("span.small", evRes.star ? "⭐ done" : `+${POINTS.eventStar} ⭐`)) : null;
   const act = evDay && !evRes.star && editable.includes(date) ? twistAction(evDay.twist, date, { go, state }) : null;
@@ -116,7 +116,7 @@ export function render(root, { state, refresh, go, back }) {
     const first = showers[0];
     root.append(...[header, twistCard,
       h("div.card",
-        h("p.small.muted", { style: "margin-top:0" }, date > state.today ? "This door hasn't opened yet." : `Past the edit window (${settings.editWindowDays} days), so this day is locked. You can change the window in Settings → Rules.`),
+        h("p.small.muted", { style: "margin-top:0" }, date > state.today ? "This day hasn't come yet." : `Past the edit window (${settings.editWindowDays} days), so this day is locked. You can change the window in Settings → Rules.`),
         res0 ? h("p", `${res0.points} points${res0.status === "shielded" ? " · 🛡️ shield used" : res0.status === "rinsed" ? " · 🍃 light day" : res0.status === "missed" ? " · missed" : ""}`) : null,
         done.length ? h("ul.summary", done.map((i) => h("li", `✓ ${i.name}${i.id === SHOWER_ID && first ? ` at ${fmtTimeShort(showerTime(first))}` : ""}`))) : h("p.muted", "Nothing logged."),
         first && first.rating ? h("p", "★".repeat(first.rating) + "☆".repeat(5 - first.rating)) : null,
@@ -164,10 +164,10 @@ export function render(root, { state, refresh, go, back }) {
   let rinseRow = null;
   if (!showers.length) {
     rinseRow = rinseEntry
-      ? h("div.rinse-row.small", h("span.grow", dayRes.status === "rinsed" ? "🍃 Light day logged. Door open, streak held." : "🍃 Light day logged, but one already counted this week."),
+      ? h("div.rinse-row.small", h("span.grow", dayRes.status === "rinsed" ? "🍃 Light day logged. Reward unlocked, streak held." : "🍃 Light day logged, but one already counted this week."),
           h("button.ghost", { onclick: () => save(entries.filter((e) => e !== rinseEntry)) }, "Undo"))
       : h("div.rinse-row.small",
-          h("span.grow.muted", rinseOk ? "Can't do the full routine today? A light day keeps the door and holds your streak (no points)." : "Light day used this week."),
+          h("span.grow.muted", rinseOk ? "Can't do the full routine today? A light day unlocks the reward and holds your streak (no points)." : "Light day used this week."),
           rinseOk ? h("button.ghost", { onclick: () => save([...entries, { itemId: RINSE_ID, loggedAt: new Date().toISOString() }]) }, "🍃 Light day") : null);
   }
 
@@ -215,11 +215,13 @@ export function render(root, { state, refresh, go, back }) {
       const used = f.gear || [];
       const shelfAll = gear.filter((g) => !g.retired || used.includes(g.id));
       const ce = (c) => GEAR_CATEGORIES.find((x) => x.id === c)?.emoji || "✨";
-      sheet = h("div.sheet-layer", { onclick: (e) => { if (e.target.classList.contains("sheet-layer")) { if (note.value.trim() !== (f.note || "")) set({ note: note.value.trim() }); close(); } } },
+      // Tapping outside, dragging down, or Done all close it and keep a typed note.
+      const dismiss = () => { if (note.value.trim() !== (f.note || "")) set({ note: note.value.trim() }); close(); };
+      sheet = h("div.sheet-layer", { onclick: (e) => { if (e.target.classList.contains("sheet-layer")) dismiss(); } },
         h("div.sheet", { role: "dialog", "aria-label": "How was it?" },
           h("div.grab"),
           h("div.row", h("h2.grow", { style: "margin:0" }, "How was it?"),
-            h("button.ghost", { onclick: close }, "Skip")),
+            h("button.ghost", { onclick: dismiss }, "Done")),
           h("div.moods", MOODS.map((m) => h("button", {
             "aria-label": m.label, "aria-pressed": String(f.mood === m.id),
             onclick: () => set({ mood: f.mood === m.id ? null : m.id }),
@@ -251,6 +253,7 @@ export function render(root, { state, refresh, go, back }) {
             if (note.value.trim() !== (f.note || "")) await set({ note: note.value.trim() });
             close();
           } }, "Save")));
+      dragToClose(sheet, dismiss);
     }
   }
 

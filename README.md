@@ -25,16 +25,16 @@ stays in IndexedDB on the phone.
 
 ## The calendar
 
-Every month is a calendar of doors, generated in `config.js` (`monthEvent`,
-`EVENTS` for 2026–2030). Any logged routine opens that day's door and shows its reward
+Every month is a calendar of days, generated in `config.js` (`monthEvent`,
+`EVENTS` for 2026–2030). Any logged routine unlocks that day's reward
 emoji; doing the day's twist earns a star worth `POINTS.eventStar`. Opening
-every door in a month earns Full House; every star earns Perfect Month.
+every day in a month earns Full House; every star earns Perfect Month.
 January 2027 is a special Fresh Start event with its own badges. Edit
 `MONTH_TWISTS`, `MONTH_REWARDS` and `MONTH_EMOJI` to change them.
 
 ## Light day
 
-On a day you can't do the full routine, a light day opens the day's door and holds the
+On a day you can't do the full routine, a light day unlocks the day's reward and holds the
 streak without growing it. It earns no points and never earns the twist star.
 One counts per `RINSE_EVERY` days (7); a second one in that window is treated
 like a missed day (a shield covers it if you have one).
@@ -96,6 +96,7 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.4.2 | Swipe down to close sheets; "doors" → days; full month and future months visible; loofah gets 🧽. |
 | 1.4.1 | Shower → routine wording; "tonight" → today. |
 | 1.4.0 | Reminder card, log sheet, inbox, light days, Log tab, profile stats, Feedback tab. |
 | 1.3.0 | Calendar home, blue theme, gear picker, morning and night mouthwash. |

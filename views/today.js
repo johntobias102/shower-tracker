@@ -6,7 +6,7 @@
 import { SHIELDS, POINTS, RINSE_ID, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
 import { addDays, parseKey, dateKey } from "../scoring.js";
-import { h, fmtDate } from "../ui.js";
+import { h, fmtDate, dragToClose } from "../ui.js";
 import { twistAction, rinseAllowed } from "./day.js";
 import { unreadCount } from "./inbox.js";
 
@@ -29,7 +29,6 @@ export function render(root, ctx) {
   const editable = editableDays(state);
   const openDay = (k) => { doorOpen = null; state.selectedDate = k; go("day"); };
   const redraw = () => { root.replaceChildren(); render(root, ctx); };
-  const firstDay = Object.keys(result.dayResults).sort()[0] || null; // first logged day
 
   // ---- Backup reminder banner ----
   const lastBackup = settings.lastExportAt || settings.firstRunAt;
@@ -89,7 +88,7 @@ export function render(root, ctx) {
     h("button.icon-btn", { "aria-label": "Previous month", onclick: () => { monthOffset--; redraw(); } }, "‹"),
     h("div.month-title", h("b", ev ? `${ev.emoji} ${ev.name}` : monthTitle),
       h("span.small.muted", `${monthTitle} · Level ${result.level.level}`)),
-    h("button.icon-btn", { "aria-label": "Next month", disabled: monthOffset >= 0, onclick: () => { monthOffset++; redraw(); } }, "›"),
+    h("button.icon-btn", { "aria-label": "Next month", disabled: monthOffset >= 12, onclick: () => { monthOffset++; redraw(); } }, "›"),
     h("button.icon-btn.bell", { "aria-label": unread ? `Inbox, ${unread} new` : "Inbox", onclick: () => go("inbox") }, "🔔",
       unread ? h("span.dot", unread > 9 ? "9+" : unread) : null),
     h("button.icon-btn.settings-btn", { "aria-label": "Settings", onclick: () => go("settings") }, "⚙️"));
@@ -97,9 +96,9 @@ export function render(root, ctx) {
   // ---- Progress strip (doors, stars, streak, shields) ----
   const total = ev ? ev.days.length : 0;
   const strip = h("div.card.strip",
-    h("div.row", h("b.grow", `🚪 ${er.doors} of ${total} doors · ⭐ ${er.stars}`),
+    h("div.row", h("b.grow", `📅 ${er.doors} of ${total} days · ⭐ ${er.stars}`),
       h("span", `🔥 ${result.currentStreak} · 🛡️ ${result.shields}`)),
-    h("div.level-bar.thin", { role: "progressbar", "aria-label": "Doors opened", "aria-valuenow": er.doors, "aria-valuemax": total },
+    h("div.level-bar.thin", { role: "progressbar", "aria-label": "Days logged", "aria-valuenow": er.doors, "aria-valuemax": total },
       h("div", { style: `width:${total ? (er.doors / total) * 100 : 0}%;background:var(--accent)` })));
 
   // ---- Doors ----
@@ -112,39 +111,28 @@ export function render(root, ctx) {
     const st = result.dayResults[d.date]?.status;
     const isToday = d.date === today;
     const future = d.date > today;
-    const beforeStart = !firstDay || d.date < firstDay;
     let cls = "door", face = "", label = `${monthTitle.split(" ")[0]} ${i + 1}`;
     if (r.door && st === "rinsed") { cls += ".rinsed"; face = "🍃"; label += ", light day"; }
-    else if (r.door) { cls += ".open"; face = d.reward; label += ", opened"; }
+    else if (r.door) { cls += ".open"; face = d.reward; label += ", logged"; }
     else if (isToday) { cls += ".tonight"; face = "✨"; label += ", today"; }
-    else if (future) { cls += ".future"; }
+    else if (future) { cls += ".future"; face = d.reward; label += ", coming up"; }
     else if (st === "shielded") { cls += ".shielded"; face = "🛡️"; label += ", shielded"; }
-    else if (editable.includes(d.date)) { cls += ".closed"; face = "🚪"; label += ", not logged"; }
+    else if (editable.includes(d.date)) { cls += ".closed"; face = "🎁"; label += ", not logged"; }
     else if (st === "missed") { cls += ".missed"; face = "·"; label += ", missed"; }
     else { cls += ".blank"; }
     if (isToday) cls += ".is-today";
     if (opening === d.date && r.door) cls += ".opening";
-    // Days before you started (and not editable) take no space in a row on their own.
-    const hidden = beforeStart && !isToday && !editable.includes(d.date) && !r.door;
-    cells.push({ hidden, el: h("button." + cls, {
+    cells.push({ el: h("button." + cls, {
       "aria-label": label + (r.star ? ", star earned" : ""),
       "data-date": d.date,
-      disabled: future,
       onclick: () => { doorOpen = d.date; redraw(); },
     }, h("span.num", i + 1), h("span.face", face), r.star ? h("span.star", "⭐") : null) });
   });
-  // Drop whole weeks before you started; keep partial ones as empty space.
-  const rows = [];
-  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
-  while (rows.length > 1 && rows[0].every((c) => c.blank || c.hidden)) rows.shift();
-  const dropped = cells.length - rows.flat().length;
   const grid = h("div.doors",
     ["S", "M", "T", "W", "T", "F", "S"].map((d) => h("span.dow", d)),
-    rows.flat().map((c) => (c.blank || c.hidden ? h("span") : c.el)));
-  const allHidden = ev && cells.every((c) => c.blank || c.hidden);
+    cells.map((c) => (c.blank ? h("span") : c.el)));
   const legend = h("div.legend.cal-legend",
-    dropped && firstDay && firstDay.slice(0, 7) === first.slice(0, 7) ? h("span.block", `Earlier days hidden: you started ${fmtDate(firstDay, { month: "short", day: "numeric" })}.`) : null,
-    h("span", h("i.lg-open"), "opened"), h("span", "🍃 light day"), h("span", h("i.lg-shield"), "shielded"),
+    h("span", h("i.lg-open"), "logged"), h("span", "🍃 light day"), h("span", h("i.lg-shield"), "shielded"),
     h("span", h("i.lg-closed"), "not logged yet"), h("span", "⭐ twist done"));
 
   // ---- Month shelf: each opened door's reward ----
@@ -172,7 +160,7 @@ export function render(root, ctx) {
     tonight = h("button.event-card.tonight-card", { onclick: () => openDay(today) },
       h("span.ev-emoji", { "aria-hidden": "true" }, r.door ? todayDay.reward : "✨"),
       h("span.grow",
-        h("b", r.door ? "Today's door is open" : "Log today's routine"),
+        h("b", r.door ? "Today's routine is logged" : "Log today's routine"),
         h("span.sub", `Twist: ${todayDay.twist.text} ${r.star ? "· ⭐ done" : `· +${POINTS.eventStar} and a ⭐`}`)),
       h("span", { "aria-hidden": "true" }, "›"));
   }
@@ -216,25 +204,28 @@ export function render(root, ctx) {
       state.justOpened = k; doorOpen = null; await refresh();
     };
     const behind = r.door
-      ? (st === "rinsed" ? `Opened with a light day. ${dd.reward} is on your shelf.` : `Opened. ${dd.reward} is on your shelf.`)
-      : canEdit ? `Behind this door: ${dd.reward}. It opens when you log ${k === today ? "today's" : "this day's"} routine.`
-      : st === "shielded" ? "A shield covered this day, so the door stayed shut." : "This door stayed shut.";
+      ? (st === "rinsed" ? `Light day. ${dd.reward} is on your shelf.` : `Logged. ${dd.reward} is on your shelf.`)
+      : canEdit ? `Reward: ${dd.reward}. It unlocks when you log ${k === today ? "today's" : "this day's"} routine.`
+      : k > today ? `Reward: ${dd.reward}. It unlocks when you log this day's routine.`
+      : st === "shielded" ? "A shield covered this day; the reward stayed locked." : "Not logged; the reward stayed locked.";
     doorSheet = h("div.sheet-layer", { onclick: (e) => { if (e.target.classList.contains("sheet-layer")) close(); } },
-      h("div.sheet", { role: "dialog", "aria-label": `Door ${n}` },
+      h("div.sheet", { role: "dialog", "aria-label": `Day ${n}` },
         h("div.grab"),
-        h("div.row", h("h2.grow", { style: "margin:0" }, `Door ${n} · ${fmtDate(k, { weekday: "long" })}`),
+        h("div.row", h("h2.grow", { style: "margin:0" }, fmtDate(k, { weekday: "long", month: "short", day: "numeric" })),
           h("span.small.muted", k === today ? "today" : fmtDate(k, { month: "short", day: "numeric" }))),
-        h("div.row", { style: "margin:10px 0" }, h("span", { style: "font-size:40px" }, r.door || canEdit ? dd.reward : "🚪"), h("span.grow.small", behind)),
+        h("div.row", { style: "margin:10px 0" }, h("span", { style: "font-size:40px" }, r.door || canEdit || k > today ? dd.reward : "🔒"), h("span.grow.small", behind)),
         h("div.twist" + (r.star ? ".done" : ""),
           h("span.grow", h("b", `Twist: ${dd.twist.text}`),
-            h("span.sub", r.star ? `Done · +${POINTS.eventStar} and a ⭐` : canEdit ? `+${POINTS.eventStar} and a ⭐. Needs the full routine logged.` : "Not done")),
+            h("span.sub", r.star ? `Done · +${POINTS.eventStar} and a ⭐` : canEdit || k > today ? `+${POINTS.eventStar} and a ⭐. Needs the full routine logged.` : "Not done")),
           act ? h("button.secondary.twist-do", { onclick: () => { doorOpen = null; if (act.label.startsWith("✍️") && !showered) openDay(k); else act.run(); } }, act.label) : null),
         canEdit
           ? h("button", { style: "width:100%;min-height:52px;margin-top:6px", onclick: () => openDay(k) }, showered ? "Open this day" : k === today ? "✨ Log today's routine" : "✨ Log this day's routine")
+          : k > today ? h("p.small.muted.center", { style: "margin:8px 0 0" }, "Coming up. You can log it on the day.")
           : h("button.secondary", { style: "width:100%;margin-top:6px", onclick: () => openDay(k) }, "See this day"),
         rinseOk ? h("button.secondary", { style: "width:100%;margin-top:8px", onclick: logRinse }, "🍃 Light day instead · 1 left this week") : null,
         canEdit && !showered && st !== "rinsed" ? h("p.small.muted.center", { style: "margin:8px 0 0" },
-          rinseOk ? "A light day opens the door and holds your streak, but earns no points and doesn't grow it." : "Light day already used this week.") : null));
+          rinseOk ? "A light day unlocks the reward and holds your streak, but earns no points and doesn't grow it." : "Light day already used this week.") : null));
+    dragToClose(doorSheet, close);
   }
 
   root.append(...[
@@ -244,9 +235,8 @@ export function render(root, ctx) {
     tonight,
     reminderCard,
     strip,
-    allHidden ? h("p.small.muted.center", firstDay ? "You hadn't started yet this month." : "Log your first routine to start filling doors.") : null,
-    allHidden ? null : grid,
-    allHidden ? null : legend,
+    grid,
+    legend,
     shelf,
     shieldLine,
     teaser,

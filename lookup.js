@@ -9,7 +9,8 @@ function guessCategory(tags = [], name = "") {
   const t = (tags.join(" ") + " " + name).toLowerCase();
   if (/shampoo|conditioner|hair/.test(t)) return "hair";
   if (/toothpaste|tooth|dental|mouthwash|oral/.test(t)) return "teeth";
-  if (/razor|blade|loofah|sponge|brush/.test(t)) return "tools";
+  if (/loofah|loofa|sponge|pouf|puff|scrubber/.test(t)) return "sponge";
+  if (/razor|blade|brush/.test(t)) return "tools";
   if (/face|facial|cleanser/.test(t)) return "face";
   if (/moistur|lotion|cream|sunscreen|serum/.test(t)) return "skin";
   if (/shower-gel|body-wash|soap|shower gel|body wash/.test(t)) return "body";

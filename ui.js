@@ -62,3 +62,39 @@ function showNext() {
   );
   layer.hidden = false;
 }
+
+// Drag a bottom sheet down to close it. `layer` is the .sheet-layer; its first
+// child is the .sheet. A drag only starts when the sheet is scrolled to the top,
+// so scrolling inside a long sheet still works.
+export function dragToClose(layer, onClose) {
+  const sheet = layer.firstElementChild;
+  let y0 = 0, t0 = 0, dy = 0, dragging = false, armed = false;
+  sheet.addEventListener("touchstart", (e) => {
+    armed = sheet.scrollTop <= 0 && !e.target.closest("textarea, input, select");
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; dragging = false;
+  }, { passive: true });
+  sheet.addEventListener("touchmove", (e) => {
+    if (!armed) return;
+    dy = e.touches[0].clientY - y0;
+    if (!dragging && dy < 6) { if (dy < 0) armed = false; return; }
+    dragging = true;
+    e.preventDefault();
+    sheet.style.transition = "none";
+    sheet.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    layer.style.background = `rgba(8,20,60,${Math.max(0, 0.45 - dy / 800)})`;
+  }, { passive: false });
+  sheet.addEventListener("touchend", () => {
+    if (!dragging) return;
+    dragging = false;
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.5;
+    sheet.style.transition = "transform .2s ease";
+    if (dy > 110 || (fast && dy > 40)) {
+      sheet.style.transform = "translateY(100%)";
+      setTimeout(onClose, 180);
+    } else {
+      sheet.style.transform = "";
+      layer.style.background = "";
+    }
+  });
+  return layer;
+}

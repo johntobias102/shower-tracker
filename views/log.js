@@ -30,7 +30,7 @@ function rows(state, go) {
       const mood = MOODS.find((m) => m.id === s.mood);
       const facts = [s.temp ? TEMPS.find((x) => x.id === s.temp)?.label : null, s.minutes ? `${s.minutes} min` : null, ...(s.tags || []).map(tagLabel)].filter(Boolean);
       const gearLine = (s.gear || []).map((id) => gearById[id]).filter(Boolean).map((g) => ce(g.category)).join("");
-      const doorLine = i === 0 && er?.door ? `${door.reward} Door ${ev.days.indexOf(door) + 1}${er.star ? " · ⭐" : ""}` : null;
+      const doorLine = i === 0 && er?.door ? `${door.reward} Day ${ev.days.indexOf(door) + 1}${er.star ? " · ⭐" : ""}` : null;
       out.push({
         date: k, sort: t.toISOString(), kind: "shower", emoji: mood ? mood.emoji : "✨",
         title: `${fmtDate(k, { weekday: "short" })} · ${fmtTime(t)}${i ? " · 2nd time" : ""}`,
@@ -43,7 +43,7 @@ function rows(state, go) {
     if (!showers.length && entries.some((e) => e.itemId === RINSE_ID)) {
       const counted = result.dayResults[k]?.status === "rinsed";
       out.push({ date: k, sort: k + "T20", kind: "shower", emoji: "🍃", title: `${fmtDate(k, { weekday: "short" })} · Light day`,
-        lines: [counted ? "Door open, streak held" : "Didn't count (one per week)"], search: "light day", open: openDay(k) });
+        lines: [counted ? "Reward unlocked, streak held" : "Didn't count (one per week)"], search: "light day", open: openDay(k) });
     }
   }
   for (const c of skinChecks) {
@@ -99,6 +99,6 @@ export function render(root, ctx) {
       h("button.chip", { "aria-pressed": String(filter === id), onclick: () => { filter = id; redraw(); } }, label))),
     h("div", { style: "margin:10px 0" }, search),
     items.length ? h("ul.history.card.log", items)
-      : h("p.muted", q ? "Nothing matches." : "Nothing logged yet. Tap a door on Home to log a routine."),
+      : h("p.muted", q ? "Nothing matches." : "Nothing logged yet. Tap a day on Home to log a routine."),
   );
 }

@@ -187,6 +187,12 @@ async function start() {
     await setSetting("firstRunAt", new Date().toISOString());
   }
   if (isStandalone() && !s.installSeen) await setSetting("installSeen", true);
+  // One time: loofahs and sponges get their own category (they showed a razor).
+  if (!s.spongeCategory) {
+    for (const g of (await loadAll()).gear || [])
+      if (g.category === "tools" && /loofa|sponge|pouf|puff|scrubber/i.test(g.name)) await put("gear", { ...g, category: "sponge" });
+    await setSetting("spongeCategory", true);
+  }
   // One time: the app moved from showers to routines. Rename the built-in item
   // if it still has its old default name (a name you chose is kept).
   if (!s.routineRenamed) {

@@ -119,9 +119,9 @@ export const BADGES = [
   { id: "punctual",       emoji: "⏰", tier: "epic",      name: "Punctual",        rule: "Log in the same hour 7 days in a row" },
   { id: "speed_logger",   emoji: "⚡", tier: "common",    name: "Speed Logger",    rule: "Log a routine within 10 seconds of opening the app" },
   { id: "live_here",      emoji: "🏠", tier: "rare",      name: "Back for More",   rule: "Two routines within 3 hours" },
-  { id: "full_house",     emoji: "🚪", tier: "epic",      name: "Full House",      rule: "Open every door in a month" },
+  { id: "full_house",     emoji: "📅", tier: "epic",      name: "Full House",      rule: "Log every day in a month" },
   { id: "perfect_month",  emoji: "🌟", tier: "legendary", name: "Perfect Month",   rule: "Earn every star in a month" },
-  { id: "fresh_start",    emoji: "🎆", tier: "epic",      name: "Fresh Start",     rule: "Open 25 doors in Fresh Start January" },
+  { id: "fresh_start",    emoji: "🎆", tier: "epic",      name: "Fresh Start",     rule: "Log 25 days in Fresh Start January" },
   { id: "perfect_jan",    emoji: "🌟", tier: "legendary", name: "Perfect January", rule: "Earn all 31 stars in Fresh Start January" },
   { id: "steam_room",     emoji: "♨️", tier: "rare",      name: "Steam Room",      rule: "10 routines with hot water" },
   { id: "speedrun",       emoji: "⏱️", tier: "rare",      name: "Speedrun",        rule: "10 routines of 5 minutes or less" },
@@ -177,7 +177,8 @@ export const GEAR_CATEGORIES = [
   { id: "face",  emoji: "🫧", label: "Face" },
   { id: "skin",  emoji: "💆", label: "Skin care" },
   { id: "teeth", emoji: "🪥", label: "Teeth" },
-  { id: "tools", emoji: "🪒", label: "Tools" },
+  { id: "sponge", emoji: "🧽", label: "Loofahs & sponges" },
+  { id: "tools", emoji: "🪒", label: "Razors & tools" },
   { id: "other", emoji: "✨", label: "Other" },
 ];
 // Prices are shown in this currency.
@@ -185,7 +186,7 @@ export const CURRENCY = "USD";
 
 // One-tap suggestions on an empty gear shelf.
 export const GEAR_SUGGESTIONS = [
-  ["Shampoo", "hair"], ["Conditioner", "hair"], ["Body wash", "body"], ["Loofah", "tools"],
+  ["Shampoo", "hair"], ["Conditioner", "hair"], ["Body wash", "body"], ["Loofah", "sponge"],
   ["Face wash", "face"], ["Moisturizer", "skin"], ["Razor", "tools"], ["Toothpaste", "teeth"],
 ];
 
@@ -247,7 +248,7 @@ function monthEvent(y, m) {
   }
   const name = new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long" });
   return {
-    id: `doors-${start.slice(0, 7)}`, name: `${name} Doors`, emoji: MONTH_EMOJI[m - 1], start,
+    id: `doors-${start.slice(0, 7)}`, name: name, emoji: MONTH_EMOJI[m - 1], start,
     doorsBadge: { id: "full_house", need: count }, starsBadge: { id: "perfect_month" },
     days: buildDays(start, count, MONTH_TWISTS, MONTH_REWARDS[m]),
   };
