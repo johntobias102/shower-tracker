@@ -102,6 +102,7 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.5.1 | Badges get a List view like Poop Map's achievements (✓ date, Earned ×N, rarity on the right), Recently earned, rarity colors; Stats badge card shows recent badges. |
 | 1.5.0 | Shower is a checklist row again (it keeps the streak); Stats routine breakdown and spending by category; Gear as an inventory (spares, running low, to-buy list); badges as a medallion collection. |
 | 1.4.2 | Swipe down to close sheets; "doors" → days; full month and future months visible; loofah gets 🧽. |
 | 1.4.1 | Shower → routine wording; "tonight" → today. |

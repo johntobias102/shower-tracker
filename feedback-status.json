@@ -28,8 +28,8 @@
     },
     "F6": {
       "status": "r4r",
-      "note": "1.5.0: Badges are a collection of round medallions grouped by kind, x of 38 collected, locked ones gray with a ring that fills with progress, tap any for a detail sheet. Built from how Poop Map's badge screen works; not a copy of its art.",
-      "at": "2026-12-21T01:00:00Z"
+      "note": "1.5.1: kept the medallion Collection and added a List view modeled on Poop Map's achievements: newest first, icon, name, rule, ✓ date, Earned ×N, rarity on the right in color. Collection opens with Recently earned. Stats shows Badges (N) with recent ones and +N More. No '% of users' line: there's no server to count other people.",
+      "at": "2026-12-21T02:00:00Z"
     }
   }
 }

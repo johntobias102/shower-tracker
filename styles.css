@@ -709,3 +709,33 @@ ul.log li.group { font-size: 11px; font-weight: 700; text-transform: uppercase; 
 .inv-detail select { flex: 0 1 45%; min-width: 0; }
 .used-up > summary::after { content: " ›"; color: var(--muted); }
 .used-up[open] > summary::after { content: " ⌄"; }
+
+/* ---------- Badges: list view and rarity colors (as in Poop Map's achievements) ---------- */
+.tier.common { color: var(--muted); }
+.tier.rare { color: #d8b4fe; }
+.tier.epic { color: #fdba74; }
+.tier.legendary { color: #fde047; }
+.medal.got.rare .disc { --ring: #c084fc; }
+.medal.got.epic .disc { --ring: #fb923c; }
+.b-list { list-style: none; margin: 0; padding: 0 !important; overflow: hidden; }
+.b-list li + li { border-top: 1px solid var(--line); }
+.recent-earned .b-list { margin-top: 6px; }
+.recent-earned .b-row { padding-left: 0; padding-right: 0; }
+.b-row { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; background: none; border: 0; border-radius: 0; color: var(--text); text-align: left; padding: 12px 14px; font-weight: 400; min-height: 64px; }
+.b-row > .grow { flex: 1; min-width: 0; }
+.b-row b { font-weight: 700; }
+.b-row .b-ico { font-size: 30px; width: 36px; text-align: center; flex: 0 0 36px; }
+.b-row.locked .b-ico { filter: grayscale(1); opacity: .45; }
+.b-row .tier { font-size: 12px; font-weight: 700; white-space: nowrap; align-self: center; }
+.b-row .chev { color: var(--muted); }
+.b-row .ok { color: #86efac; font-weight: 700; }
+.b-row .level-bar.thin { margin: 6px 0 2px; max-width: 160px; }
+.badge-peek { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.peek { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.peek-ico { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: var(--card); box-shadow: 0 0 0 3px #cbd5e1; }
+.peek-ico.t-rare { box-shadow: 0 0 0 3px #c084fc; }
+.peek-ico.t-epic { box-shadow: 0 0 0 3px #fb923c; }
+.peek-ico.t-legendary { box-shadow: 0 0 0 3px #fbbf24; }
+.peek-ico.more { font-size: 15px; font-weight: 800; box-shadow: 0 0 0 3px var(--line); }
+.peek-name { font-size: 11px; text-align: center; line-height: 1.2; }
+.b-row .tier, .badge-sheet .tier { text-transform: none; letter-spacing: 0; font-size: 13px; }

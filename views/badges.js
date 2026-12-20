@@ -16,6 +16,8 @@ const GROUPS = [
 ];
 
 let openId = null; // badge whose detail sheet is open
+let mode = "grid";  // grid (medallions by kind) | list (every badge as a row, newest earned first)
+const TIER_LABEL = { common: "Common", rare: "Rare", epic: "Epic", legendary: "Legendary" };
 
 export function render(root, ctx) {
   const { state } = ctx;
@@ -59,7 +61,7 @@ export function render(root, ctx) {
         h("div.medal.big" + (got ? ".got." + b.tier : ".locked"),
           h("span.disc", { style: got ? "" : `--p:${frac(b) * 100}%` }, h("span.face", { "aria-hidden": "true" }, b.emoji))),
         h("h2", b.name),
-        h("span.tier." + b.tier, b.tier),
+        h("span.tier." + b.tier, TIER_LABEL[b.tier]),
         h("p", b.rule),
         got
           ? h("p.small.muted", `Earned ${fmtDate(got, { month: "long", day: "numeric", year: "numeric" })}${times > 1 ? ` · ${times} times` : ""}`)
@@ -70,6 +72,28 @@ export function render(root, ctx) {
         h("button.secondary", { style: "width:100%;margin-top:8px", onclick: close }, "Close")));
     dragToClose(sheet, close);
   }
+
+  // One badge as a row: icon, name, rule, ✓ date and ×N (or progress), tier on the right.
+  const short = (d) => fmtDate(d, { month: "numeric", day: "numeric", year: "2-digit" });
+  const listRow = (x) => {
+    const got = dateOf(x);
+    const times = REPEATABLE.includes(x.id) ? badgeCounts[x.id] || 0 : 0;
+    const pr = progress[x.id];
+    return h("li", h("button.b-row" + (got ? "" : ".locked"), { onclick: () => { openId = x.id; redraw(); } },
+      h("span.b-ico", { "aria-hidden": "true" }, x.emoji),
+      h("span.grow",
+        h("b", x.name),
+        h("span.small.muted.block", x.rule),
+        got
+          ? h("span.small.block", h("span.ok", "✓ "), short(got), times > 1 ? h("span.ok", `  Earned ×${times}`) : null)
+          : pr && pr[0] > 0 ? h("span.block", h("div.level-bar.thin", h("div", { style: `width:${frac(x) * 100}%` })),
+              h("span.small.muted", `${fmtNum(pr[0])} of ${fmtNum(pr[1])}`))
+          : h("span.small.muted.block", "Not earned yet")),
+      h("span.tier." + x.tier, TIER_LABEL[x.tier]),
+      h("span.chev", { "aria-hidden": "true" }, "›")));
+  };
+  const byNewest = BADGES.filter(dateOf).sort((a, c) => (dateOf(a) < dateOf(c) ? 1 : -1));
+  const lockedByClosest = BADGES.filter((x) => !dateOf(x)).sort((a, c) => frac(c) - frac(a));
 
   // Next up: the three locked badges closest to done.
   const nextUp = BADGES.filter((x) => !dateOf(x) && progress[x.id] && progress[x.id][0] > 0)
@@ -90,15 +114,26 @@ export function render(root, ctx) {
       h("div.level-bar", { role: "progressbar", "aria-valuenow": Math.round(pct), "aria-valuemin": 0, "aria-valuemax": 100 },
         h("div", { style: `width:${pct}%` })),
       h("div.small.muted", `${fmtNum(totalPoints)} points · ${fmtNum(level.next - totalPoints)} to level ${level.level + 1}`)),
+    h("div.seg", { style: "margin:12px 0 4px" }, [["grid", "Collection"], ["list", "List"]].map(([id, label]) =>
+      h("button", { "aria-pressed": String(mode === id), onclick: () => { mode = id; redraw(); } }, label))),
+    mode === "list" ? [
+      byNewest.length ? h("h2", `Earned (${byNewest.length})`) : null,
+      byNewest.length ? h("ul.b-list.card", byNewest.map(listRow)) : null,
+      h("h2", `Still to earn (${lockedByClosest.length})`),
+      h("ul.b-list.card", lockedByClosest.map(listRow)),
+    ] : [
+    byNewest.length ? h("div.card.recent-earned",
+      h("div.row", h("b.grow", "Recently earned"), byNewest.length > 3 ? h("button.ghost", { onclick: () => { mode = "list"; redraw(); } }, "See all ›") : null),
+      h("ul.b-list", byNewest.slice(0, 3).map(listRow))) : null,
     nextUp.length ? h("div.card.next-strip",
       h("b", "Almost there"),
       h("div.medal-row", nextUp.map(medal))) : null,
-    groups.map((g) => {
+    ...groups.map((g) => {
       const got = g.list.filter(dateOf).length;
       return h("section.medal-group",
         h("div.row.medal-head", h("h2.grow", g.name), h("span.small.muted", `${got}/${g.list.length}`)),
         h("div.medal-grid", g.list.map(medal)));
-    }),
+    })],
     history.length ? h("details.card.recent", h("summary", h("b", "History")),
       h("ul.history", history.map((x) =>
         h("li", h("span.h-emoji", { "aria-hidden": "true" }, x.emoji), h("span.grow", x.text),

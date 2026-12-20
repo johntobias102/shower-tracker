@@ -254,10 +254,15 @@ export function render(root, ctx) {
     }))) : null;
   const earnedList = BADGES.filter((b) => state.data.badges[b.id] || result.badgeDates[b.id]);
   const tierRank = { legendary: 0, epic: 1, rare: 2, common: 3 };
+  const recent = [...earnedList].sort((a, b) => {
+    const da = state.data.badges[a.id] || result.badgeDates[a.id], db = state.data.badges[b.id] || result.badgeDates[b.id];
+    return da < db ? 1 : da > db ? -1 : tierRank[a.tier] - tierRank[b.tier];
+  });
   const topBadges = h("button.card.top-badges", { onclick: () => ctx.go("badges") },
-    h("div.row", h("b.grow", "Top badges"), h("span.small.muted", `${earnedList.length} of ${BADGES.length} ›`)),
-    earnedList.length ? h("div", { style: "font-size:26px;margin-top:4px" },
-      [...earnedList].sort((a, b) => tierRank[a.tier] - tierRank[b.tier]).slice(0, 8).map((b) => b.emoji).join(" "))
+    h("div.row", h("b.grow", `Badges (${earnedList.length})`), h("span.small.muted", "See all ›")),
+    earnedList.length ? h("div.badge-peek",
+      recent.slice(0, 3).map((b) => h("span.peek", h("span.peek-ico.t-" + b.tier, b.emoji), h("span.peek-name", b.name))),
+      recent.length > 3 ? h("span.peek", h("span.peek-ico.more", `+${recent.length - 3}`), h("span.peek-name", "More")) : null)
       : h("p.small.muted", "None yet."));
 
   // ---- Ratings and tags ----
