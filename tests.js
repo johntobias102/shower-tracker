@@ -213,3 +213,21 @@ test("Event twists: item, fullRoutine, rated, skin, morning", () => {
   const r = run(days, addDays(MON, 4), { events, skinChecks: [{ date: addDays(MON, 3) }] });
   eq(r.events.t.stars, 5, "all five stars");
 });
+
+// ---- Spending ----
+import { spending } from "./scoring.js";
+test("Spending: month, year, per use, how long a purchase lasts", () => {
+  const gear = [
+    { id: "a", category: "hair", purchases: [{ date: "2026-10-01", price: 8 }, { date: "2026-11-15", price: 9 }, { date: "2026-12-30", price: 10 }] },
+    { id: "b", category: "body", purchases: [{ date: "2026-12-02", price: 5.5 }] },
+    { id: "c", category: "tools", purchases: [] },
+  ];
+  const s = spending(gear, { a: 54, b: 10 }, 60, "2026-12-31");
+  eq([s.thisMonth, s.lastMonth, s.thisYear, s.allTime], [15.5, 9, 32.5, 32.5], "totals");
+  eq(s.byCategory, { hair: 27, body: 5.5 }, "by category");
+  eq(s.perGear.a.perUse, 0.5, "cost per use");
+  eq(s.perGear.a.lasts, 45, "days a purchase lasts");
+  eq(s.perGear.c.total, 0, "no purchases");
+  eq(s.months.map((m) => m.month), ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"], "months");
+  eq(s.perShower, 32.5 / 60, "per shower");
+});

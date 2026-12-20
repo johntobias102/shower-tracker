@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS = {
   firstRunAt: null,
   installSeen: false,
   lastSeenLevel: 1,
+  productLookup: true,    // look up scanned barcodes in Open Beauty Facts
   bannerDismissedOn: null,
 };
 
@@ -128,6 +129,9 @@ export const GEAR_CATEGORIES = [
   { id: "tools", emoji: "🪒", label: "Tools" },
   { id: "other", emoji: "✨", label: "Other" },
 ];
+// Prices are shown in this currency.
+export const CURRENCY = "USD";
+
 // One-tap suggestions on an empty gear shelf.
 export const GEAR_SUGGESTIONS = [
   ["Shampoo", "hair"], ["Conditioner", "hair"], ["Body wash", "body"], ["Loofah", "tools"],

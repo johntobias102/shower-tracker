@@ -2,7 +2,8 @@
 
 A personal iPhone web app that turns the nightly shower into a game: streaks,
 shields, points, levels and badges. Plain HTML, CSS and JavaScript. No
-frameworks, no packages, no build step, no requests to other sites. All data
+frameworks, no packages, no build step. The only request to another site is the optional barcode lookup
+(Open Beauty Facts, barcode number only, can be turned off in Settings). All data
 stays in IndexedDB on the phone.
 
 ## Files
@@ -12,6 +13,8 @@ stays in IndexedDB on the phone.
 | `config.js` | App name, point values, levels, badges, default checklist. Most tweaks happen here. |
 | `scoring.js` | Pure functions that derive points, streaks, shields, levels and badges from the day log. |
 | `db.js` | IndexedDB wrapper, schema version and migrations. |
+| `barcode.js` / `scanner.js` | UPC/EAN barcode reader (no libraries) and the camera screen. |
+| `lookup.js` | The one outside request: barcode → product name via Open Beauty Facts. Off switch in Settings. |
 | `backup.js` | Export to one JSON file (share sheet or download) and import (Replace or Merge). |
 | `app.js` | Startup, tabs, recompute on every change, midnight rollover, update bar. |
 | `ui.js` | DOM helper and the one-at-a-time celebration card. |

@@ -230,7 +230,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     shields,
     realRun,          // real shower days in a row toward the next shield
     level: levelFor(total),
-    ratedCount, ratingSum, tagCounts, gearUse, gearLast,
+    ratedCount, ratingSum, tagCounts, gearUse, gearLast, totalShowers,
   });
   return result;
 }
@@ -258,4 +258,54 @@ export function weeklyDoneOn(days, itemId, key) {
     if ((days[k]?.entries || []).some((e) => e.itemId === itemId)) return k;
   }
   return null;
+}
+
+// ---------- Spending on gear ----------
+// gear items carry purchases: [{ date: "YYYY-MM-DD", price: number }].
+// gearUse is { gearId: showers used on } from computeAll.
+export function spending(gear, gearUse, totalShowers, today) {
+  const month = today.slice(0, 7);
+  const prevMonth = dateKey(new Date(parseKey(today).getFullYear(), parseKey(today).getMonth() - 1, 15)).slice(0, 7);
+  const year = today.slice(0, 4);
+  const out = { thisMonth: 0, lastMonth: 0, thisYear: 0, allTime: 0, byCategory: {}, months: [], perGear: {}, perShower: null };
+  const monthly = {};
+  for (const g of gear) {
+    const buys = [...(g.purchases || [])].sort((a, b) => (a.date < b.date ? -1 : 1));
+    let total = 0;
+    for (const b of buys) {
+      const p = Number(b.price) || 0;
+      total += p;
+      out.allTime += p;
+      const m = b.date.slice(0, 7);
+      monthly[m] = (monthly[m] || 0) + p;
+      if (m === month) out.thisMonth += p;
+      if (m === prevMonth) out.lastMonth += p;
+      if (b.date.slice(0, 4) === year) {
+        out.thisYear += p;
+        out.byCategory[g.category] = (out.byCategory[g.category] || 0) + p;
+      }
+    }
+    // How long one purchase lasts: average gap between purchases.
+    let lasts = null;
+    if (buys.length >= 2) {
+      const span = (parseKey(buys[buys.length - 1].date) - parseKey(buys[0].date)) / 864e5;
+      lasts = Math.round(span / (buys.length - 1));
+    }
+    const uses = gearUse[g.id] || 0;
+    out.perGear[g.id] = {
+      total,
+      count: buys.length,
+      last: buys.length ? buys[buys.length - 1] : null,
+      perUse: uses && total ? total / uses : null,
+      lasts,
+    };
+  }
+  // Last 6 months, oldest first.
+  const base = parseKey(today);
+  for (let i = 5; i >= 0; i--) {
+    const k = dateKey(new Date(base.getFullYear(), base.getMonth() - i, 15)).slice(0, 7);
+    out.months.push({ month: k, total: monthly[k] || 0 });
+  }
+  if (totalShowers && out.allTime) out.perShower = out.allTime / totalShowers;
+  return out;
 }

@@ -1,5 +1,7 @@
 // ui.js — tiny DOM helpers shared by the screens, plus the celebration card queue.
 
+import { CURRENCY } from "./config.js";
+
 // h("div.card", { onclick }, child, "text", ...) builds an element.
 export function h(tag, attrs = {}, ...children) {
   const [name, ...classes] = tag.split(".");
@@ -31,6 +33,9 @@ export const fmtDate = (key, opts = { weekday: "short", month: "short", day: "nu
 };
 export const fmtTime = (date) => date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 export const fmtNum = (n) => n.toLocaleString();
+// "$4.99", or "$5" when short is set.
+export const fmtMoney = (n, short = false) =>
+  n.toLocaleString(undefined, { style: "currency", currency: CURRENCY, maximumFractionDigits: short ? 0 : 2, minimumFractionDigits: short ? 0 : 2 });
 
 // ---------- Celebration cards: one at a time, the rest wait in line ----------
 const queue = [];

@@ -166,6 +166,12 @@ export function render(root, ctx) {
       h("button.secondary", { onclick: () => fileInput.click() }, "Import backup")),
     importCard,
 
+    h("h2", "Privacy"),
+    h("div.card",
+      h("label.toggle", h("span", "Product lookup for scanned barcodes"),
+        h("input", { type: "checkbox", checked: settings.productLookup, onchange: (e) => saveSetting("productLookup", e.target.checked) })),
+      h("p.small.muted", "When on, scanning a barcode sends only that number to Open Beauty Facts (a free product database) to fill in the name and brand. Nothing else ever leaves this phone.")),
+
     h("h2", "Danger zone"),
     h("div.card", h("button.danger", { style: "width:100%", onclick: doReset }, "Reset all data")),
 
