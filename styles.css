@@ -418,3 +418,21 @@ ol.steps li { margin: 6px 0; line-height: 1.4; }
 .restock input[type="date"] { width: auto; min-height: 44px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 12px; padding: 0 10px; font: inherit; }
 ul.purchases { list-style: none; padding: 0; margin: 4px 0; }
 details summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; color: var(--accent); }
+
+/* ---------- Badge history and repeats ---------- */
+.times { color: var(--good); }
+ul.history { list-style: none; padding: 4px 16px; }
+ul.history li { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); }
+ul.history li:last-child { border-bottom: 0; }
+.h-emoji { font-size: 22px; width: 28px; text-align: center; }
+
+/* ---------- Stats range picker ---------- */
+.seg { display: flex; background: var(--line); border-radius: 12px; padding: 3px; margin: 4px 0 8px; }
+.seg button { flex: 1; min-height: 38px; background: transparent; color: var(--text); font-weight: 500; border-radius: 9px; }
+.seg button[aria-pressed="true"] { background: var(--card); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+.tile b { display: block; font-size: 26px; }
+.tile span { font-size: 12px; color: var(--muted); }
+.share-row { display: flex; gap: 8px; }
+.share-row button { flex: 1; }

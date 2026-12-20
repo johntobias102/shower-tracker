@@ -32,6 +32,8 @@ export function render(root, { state, refresh, go }) {
     const e = { itemId, loggedAt: new Date().toISOString(), location: null };
     // A new shower starts with your usual gear attached.
     if (itemId === SHOWER_ID) e.gear = gear.filter((g) => g.usual && !g.retired).map((g) => g.id);
+    // Seconds from opening the app to logging tonight's shower (Speed Logger badge).
+    if (itemId === SHOWER_ID && isToday) e.secsToLog = Math.round((Date.now() - state.openedAt) / 1000);
     // Logging a past day: assume a 9 PM shower; "It was earlier" can change it.
     if (!isToday && itemId === SHOWER_ID) {
       const [y, m, d] = date.split("-").map(Number);
@@ -198,6 +200,18 @@ export function render(root, { state, refresh, go }) {
     }
   }
 
+  // ---- Year in review: Dec 26 – Jan 7 ----
+  let reviewCard = null;
+  const md = state.today.slice(5);
+  if (isToday && (md >= "12-26" || md <= "01-07")) {
+    const inJan = md <= "01-07";
+    const year = Number(state.today.slice(0, 4)) - (inJan ? 1 : 0);
+    reviewCard = h("button.event-card", {
+      onclick: () => { state.statsJump = { range: "year", offset: inJan ? -1 : 0 }; go("stats"); },
+    }, h("span.ev-emoji", { "aria-hidden": "true" }, "🗓️"),
+      h("span.grow", h("b", `Your ${year} in review`), h("span.sub", "Showers, best streak, usual time, favorite gear. Tap to see and share.")));
+  }
+
   // ---- After the shower: optional rating, tags and gear ----
   let after = null;
   if (showers.length) {
@@ -252,6 +266,7 @@ export function render(root, { state, refresh, go }) {
     kpis,
     shieldLine,
     eventCard,
+    reviewCard,
     list,
     after,
   ].filter(Boolean));

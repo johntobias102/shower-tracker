@@ -1,6 +1,6 @@
 // sw.js — caches every app file so the app works offline.
 // Bump CACHE on every deploy; the page then shows "Update ready, tap to reload".
-const CACHE = "shower-tracker-v5";
+const CACHE = "shower-tracker-v6";
 
 const FILES = [
   "./",
@@ -15,6 +15,7 @@ const FILES = [
   "barcode.js",
   "scanner.js",
   "lookup.js",
+  "share.js",
   "views/today.js",
   "views/stats.js",
   "views/badges.js",

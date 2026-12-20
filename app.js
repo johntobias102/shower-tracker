@@ -24,7 +24,8 @@ export const state = {
   today: todayKey(),
   selectedDate: todayKey(), // the day shown on Today (can be a past day in the edit window)
   tab: "today",
-  lastTab: "today",    // where Back goes from gear and event
+  lastTab: "today",    // where Back goes from settings and event
+  openedAt: Date.now(), // when the app was last opened (for Speed Logger)
 };
 
 const isStandalone = () =>
@@ -119,7 +120,7 @@ function scheduleMidnight() {
   const next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 2);
   midnightTimer = setTimeout(checkDate, next - n);
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) checkDate(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { state.openedAt = Date.now(); checkDate(); } });
 
 // Keep the "streak at risk" countdown fresh while Today is open.
 setInterval(() => {

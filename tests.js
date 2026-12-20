@@ -231,3 +231,33 @@ test("Spending: month, year, per use, how long a purchase lasts", () => {
   eq(s.months.map((m) => m.month), ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"], "months");
   eq(s.perShower, 32.5 / 60, "per shower");
 });
+
+// ---- Calendar, timing and repeat badges; level history ----
+test("Clean for Christmas, New Year, repeat counts", () => {
+  const days = log("2026-12-25", [[["shower"]]]);
+  Object.assign(days, log("2027-01-01", [[["shower"]]]));
+  const r = run(days, "2027-01-01");
+  eq(r.badgeDates.clean_xmas, "2026-12-25", "xmas"); eq(r.badgeDates.new_year, "2027-01-01", "new year");
+  eq(r.badgeCounts.clean_xmas, 1, "count");
+});
+test("Punctual: same hour 7 nights in a row; a different hour resets", () => {
+  eq(run(log(MON, showerDays(7, "21:15")), addDays(MON, 6)).badgeDates.punctual, addDays(MON, 6), "earned");
+  const mixed = log(MON, [...showerDays(3, "21:15"), [["shower", "22:05"]], ...showerDays(3, "21:15")]);
+  eq(run(mixed, addDays(MON, 6)).badgeDates.punctual, undefined, "reset by 10 PM shower");
+});
+test("Should Just Live Here: two showers within 3 hours, counted per day", () => {
+  const days = log(MON, [[["shower", "18:00"], ["shower", "20:30"]], [["shower", "08:00"], ["shower", "21:00"]], [["shower", "19:00"], ["shower", "19:40"]]]);
+  const r = run(days, addDays(MON, 2));
+  eq(r.badgeDates.live_here, MON, "first"); eq(r.badgeCounts.live_here, 2, "count");
+  eq(r.badgeCounts.double_dip, 3, "double dip count");
+});
+test("Speed Logger: logged within 10 seconds of opening", () => {
+  const days = log(MON, [[["shower"]], [["shower"]]]);
+  days[MON].entries[0].secsToLog = 25;
+  days[addDays(MON, 1)].entries[0].secsToLog = 6;
+  eq(run(days, addDays(MON, 1)).badgeDates.speed_logger, addDays(MON, 1), "date");
+});
+test("Level history records the day each level was reached", () => {
+  const r = run(log(MON, showerDays(6)), addDays(MON, 5)); // 51,52,...: 300 crossed on day 6
+  eq(r.levelHistory, [{ level: 2, name: "Slightly Damp", date: addDays(MON, 5) }], "history");
+});

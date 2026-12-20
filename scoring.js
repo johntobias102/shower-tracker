@@ -97,7 +97,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
   const result = {
     dayResults, totalPoints: 0, currentStreak: 0, longestStreak: 0,
     shields: SHIELDS.start, badgeDates, level: levelFor(0),
-    realRun: 0, events: eventResults, ratedCount: 0, ratingSum: 0, tagCounts: {}, gearUse: {}, gearLast: {},
+    realRun: 0, badgeCounts: {}, levelHistory: [], events: eventResults, ratedCount: 0, ratingSum: 0, tagCounts: {}, gearUse: {}, gearLast: {},
   };
   if (!keys.length) return result;
 
@@ -108,6 +108,10 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
   let total = 0, totalShowers = 0, nightShowers = 0, morningShowers = 0;
   let fullRun = 0, teethRun = 0, shaveCount = 0, earsCount = 0;
   let ratedCount = 0, ratingSum = 0;
+  let punctualRun = 0, lastHour = null, prevWasShower = false, lastLevel = 1;
+  const badgeCounts = {};
+  const levelHistory = [];
+  const count = (id, key) => { badgeCounts[id] = (badgeCounts[id] || 0) + 1; earn(id, key); };
   const tagCounts = {}, gearUse = {}, gearLast = {};
 
   for (let key = keys[0]; key <= today; key = addDays(key, 1)) {
@@ -153,7 +157,18 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
 
       if (prevStatus === "shielded") earn("shield_saver", key);
       if (prevBroke) earn("comeback_kid", key);
-      if (showers.length >= 2) earn("double_dip", key);
+      if (showers.length >= 2) count("double_dip", key);
+
+      // Calendar and timing badges.
+      if (key.slice(5) === "12-25") count("clean_xmas", key);
+      if (key.slice(5) === "01-01") count("new_year", key);
+      const times = showers.map((e) => showerTime(e).getTime()).sort((a, b) => a - b);
+      const hour = new Date(times[0]).getHours();
+      punctualRun = prevWasShower && hour === lastHour ? punctualRun + 1 : 1;
+      lastHour = hour;
+      if (punctualRun >= 7) earn("punctual", key);
+      if (times.some((t, i) => i > 0 && t - times[i - 1] <= 3 * 3600e3)) count("live_here", key);
+      if (showers.some((e) => typeof e.secsToLog === "number" && e.secsToLog <= 10)) count("speed_logger", key);
     } else if (key === today) {
       status = "pending"; // today is never missed while it is still today
     } else if (started) {
@@ -207,7 +222,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     if (nightShowers >= 30) earn("night_owl", key);
     if (morningShowers >= 1) earn("early_bird", key);
     if (morningShowers >= 10) earn("morning_person", key);
-    if (fullRoutine) earn("full_send", key);
+    if (fullRoutine) count("full_send", key);
     if (fullRun >= 7) earn("routine_machine", key);
     if (teethRun >= 14) earn("pearly_whites", key);
     if (shaveCount >= 10) earn("smooth", key);
@@ -215,6 +230,9 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     if (totalShowers >= 100) earn("hundred", key);
 
     total += points;
+    prevWasShower = showers.length > 0;
+    const lv = levelFor(total).level;
+    if (lv > lastLevel) { levelHistory.push({ level: lv, name: levelFor(total).name, date: key }); lastLevel = lv; }
     dayResults[key] = { points, breakdown, status, streak, shields, showers: showers.length, fullRoutine, event };
     if (status !== "pending" && status !== "none") { prevStatus = status; prevBroke = broke; }
     else if (status === "none" && key !== today) { prevStatus = null; prevBroke = false; }
@@ -231,6 +249,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     realRun,          // real shower days in a row toward the next shield
     level: levelFor(total),
     ratedCount, ratingSum, tagCounts, gearUse, gearLast, totalShowers,
+    badgeCounts, levelHistory,
   });
   return result;
 }

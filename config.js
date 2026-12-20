@@ -101,9 +101,17 @@ export const BADGES = [
   { id: "critic",         emoji: "⭐", tier: "rare",      name: "Shower Critic",   rule: "Rate 30 showers" },
   { id: "gearhead",       emoji: "🧰", tier: "common",    name: "Gearhead",        rule: "5 gear items in rotation" },
   { id: "loyal",          emoji: "🤝", tier: "epic",      name: "Brand Loyal",     rule: "Use the same gear on 30 showers" },
+  { id: "clean_xmas",     emoji: "🎄", tier: "rare",      name: "Clean for Christmas", rule: "Shower on December 25" },
+  { id: "new_year",       emoji: "🎉", tier: "rare",      name: "New Year, New Me", rule: "Shower on January 1" },
+  { id: "punctual",       emoji: "⏰", tier: "epic",      name: "Punctual",        rule: "Shower in the same hour 7 nights in a row" },
+  { id: "speed_logger",   emoji: "⚡", tier: "common",    name: "Speed Logger",    rule: "Log a shower within 10 seconds of opening the app" },
+  { id: "live_here",      emoji: "🏠", tier: "rare",      name: "Should Just Live Here", rule: "Two showers within 3 hours" },
   { id: "fresh_start",    emoji: "🎆", tier: "epic",      name: "Fresh Start",     rule: "Open 25 doors in Fresh Start January" },
   { id: "perfect_jan",    emoji: "🌟", tier: "legendary", name: "Perfect January", rule: "Earn all 31 stars in Fresh Start January" },
 ];
+
+// Badges that can be earned again; the Badges screen shows "×N".
+export const REPEATABLE = ["double_dip", "live_here", "speed_logger", "full_send", "clean_xmas", "new_year"];
 
 // ---------- Shower rating tags (optional, after logging) ----------
 export const TAGS = [
