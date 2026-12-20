@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Scoring tests</title>
+  <style>
+    body { font: 15px -apple-system, system-ui, sans-serif; margin: 0; padding: calc(env(safe-area-inset-top) + 16px) 16px 32px; }
+    li { margin: 6px 0; } .pass { color: #16a34a; } .fail { color: #dc2626; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5edf8; } }
+  </style>
+</head>
+<body>
+  <h1>Scoring tests</h1>
+  <p id="summary">Running…</p>
+  <ul id="list"></ul>
+  <script type="module">
+    import { tests } from "./tests.js";
+    const list = document.getElementById("list");
+    let fail = 0;
+    for (const t of tests) {
+      const li = document.createElement("li");
+      try { t.fn(); li.className = "pass"; li.textContent = "✔ " + t.name; }
+      catch (err) { fail++; li.className = "fail"; li.textContent = "✘ " + t.name + " — " + err.message; }
+      list.appendChild(li);
+    }
+    const s = document.getElementById("summary");
+    s.textContent = `${tests.length - fail} of ${tests.length} passed`;
+    s.className = fail ? "fail" : "pass";
+  </script>
+</body>
+</html>

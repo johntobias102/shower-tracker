@@ -1,0 +1,58 @@
+// ui.js — tiny DOM helpers shared by the screens, plus the celebration card queue.
+
+// h("div.card", { onclick }, child, "text", ...) builds an element.
+export function h(tag, attrs = {}, ...children) {
+  const [name, ...classes] = tag.split(".");
+  const el = document.createElement(name || "div");
+  if (classes.length) el.className = classes.join(" ");
+  if (attrs === null || typeof attrs !== "object" || attrs instanceof Node || Array.isArray(attrs)) {
+    children.unshift(attrs);
+    attrs = {};
+  }
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className += (el.className ? " " : "") + v;
+    else if (k === "html") el.innerHTML = v; // only used with our own static strings
+    else if (k in el && k !== "list" && typeof v !== "string") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) {
+    if (c === null || c === undefined || c === false) continue;
+    el.append(c instanceof Node ? c : String(c));
+  }
+  return el;
+}
+
+// "Sat, Dec 19"
+export const fmtDate = (key, opts = { weekday: "short", month: "short", day: "numeric" }) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, opts);
+};
+export const fmtTime = (date) => date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+export const fmtNum = (n) => n.toLocaleString();
+
+// ---------- Celebration cards: one at a time, the rest wait in line ----------
+const queue = [];
+let showing = false;
+
+export function queueCard(card /* { emoji, title, text } */) {
+  queue.push(card);
+  if (!showing) showNext();
+}
+
+function showNext() {
+  const layer = document.getElementById("card-layer");
+  const card = queue.shift();
+  if (!card) { showing = false; layer.hidden = true; layer.replaceChildren(); return; }
+  showing = true;
+  const close = () => showNext();
+  layer.replaceChildren(
+    h("div.celebrate", { role: "status" },
+      h("div.emoji", card.emoji),
+      h("h2", card.title),
+      h("p.muted", card.text),
+      h("button", { onclick: close }, "Nice"))
+  );
+  layer.hidden = false;
+}

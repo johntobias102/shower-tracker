@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover lets the app draw under the notch; CSS pads with safe-area insets. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <!-- app.js overwrites the title and this label from APP_NAME in config.js. -->
+  <meta name="apple-mobile-web-app-title" content="Shower Tracker">
+  <title>Shower Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="view" aria-live="polite"></main>
+
+  <!-- Bottom tab bar. data-tab matches a module in views/. -->
+  <nav class="tabbar" aria-label="Sections">
+    <button data-tab="today"><span aria-hidden="true">🚿</span>Today</button>
+    <button data-tab="stats"><span aria-hidden="true">📊</span>Stats</button>
+    <button data-tab="badges"><span aria-hidden="true">🏅</span>Badges</button>
+    <button data-tab="skin"><span aria-hidden="true">🪞</span>Skin</button>
+    <button data-tab="settings"><span aria-hidden="true">⚙️</span>Settings</button>
+  </nav>
+
+  <!-- Shown by app.js when a new version has been deployed. -->
+  <button id="update-bar" class="update-bar" hidden>Update ready, tap to reload</button>
+
+  <!-- One celebration card at a time; app.js queues the rest. -->
+  <div id="card-layer" class="card-layer" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
