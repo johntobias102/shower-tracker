@@ -17,6 +17,12 @@ let showTags = false;   // the tag section of the shower sheet is unfolded
 let gearFor = null;     // item id whose gear picker is open
 let undo = null;        // { date, entries, text, at } for the 4-second Undo bar
 let undoTimer = null;
+// Every tap in the shower sheet saves and redraws the screen. Remember that the
+// sheet was already open so it doesn't replay its opening animation, and keep
+// its scroll position and any note still being typed.
+let sheetShown = null;  // date whose sheet was on screen at the last render
+let sheetScroll = 0;
+let noteDraft = null;   // { date, text } typed but not saved yet
 
 // Open the log sheet for a day (used by the calendar's door sheet too).
 export function openSheet(date) { sheetFor = date; }
@@ -103,7 +109,10 @@ export function render(root, { state, refresh, go, back }) {
   async function updateFirstShower(fn) {
     const first = showers[0];
     if (!first) return;
-    await save(entries.map((e) => (e === first ? fn({ ...e }) : e)));
+    // A note still being typed rides along with any other change in the sheet,
+    // so a tap that blurs the note box can't save over it.
+    const draft = noteDraft?.date === date ? { note: noteDraft.text.trim() } : {};
+    await save(entries.map((e) => (e === first ? fn({ ...e, ...draft }) : e)));
   }
   const toggleIn = (arr = [], v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
@@ -210,8 +219,10 @@ export function render(root, { state, refresh, go, back }) {
         "aria-pressed": String((f.tags || []).includes(t.id)),
         onclick: () => updateFirstShower((e) => ({ ...e, tags: toggleIn(e.tags, t.id) })),
       }, t.label);
-      const note = h("textarea", { placeholder: "Add a note…", "aria-label": "Note", value: f.note || "",
-        onchange: (e) => set({ note: e.target.value.trim() }) });
+      const note = h("textarea", { placeholder: "Add a note…", "aria-label": "Note",
+        value: noteDraft?.date === date ? noteDraft.text : f.note || "",
+        oninput: (e) => { noteDraft = { date, text: e.target.value }; },
+        onchange: () => set({}) });
       const tagInput = h("input", { type: "text", placeholder: "New tag, e.g. 🧖 Face mask", "aria-label": "New tag" });
       const addTag = async () => {
         const label = tagInput.value.trim();
@@ -277,8 +288,16 @@ export function render(root, { state, refresh, go, back }) {
             await save(entries.filter((e) => e !== showers[showers.length - 1]));
           } }, showers.length > 1 ? "Remove the second shower" : "Remove shower")));
       dragToClose(sheet, dismiss);
+      const panel = sheet.firstElementChild;
+      if (sheetShown === date) {
+        sheet.classList.add("still");
+        requestAnimationFrame(() => { panel.scrollTop = sheetScroll; });
+      } else sheetScroll = 0;
+      panel.addEventListener("scroll", () => { sheetScroll = panel.scrollTop; }, { passive: true });
     }
   }
+  sheetShown = sheet ? date : null;
+  if (!sheet) noteDraft = null;
 
   // ---- Gear: what you use in the shower. Pick before or after logging it. ----
   const first0 = showers[0];

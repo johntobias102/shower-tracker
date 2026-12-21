@@ -77,6 +77,9 @@ async function celebrateNew() {
 // Light / Dark / Auto, or a theme from the shop. Mirrored in localStorage so
 // index.html can apply it before paint.
 const THEMES = ["light", "dark", "sunset", "mint", "grape", "midnight"];
+// Top color of each theme's page gradient (styles.css --page).
+const THEME_TOP = { light: "#38bdf8", dark: "#0c4a6e", sunset: "#fdba74", mint: "#5eead4", grape: "#a78bfa", midnight: "#1e1b4b" };
+
 function applyTheme(theme, s = state.data.settings) {
   const root = document.documentElement;
   // A shop theme only applies if it was bought (a restored backup might not have it).
@@ -85,8 +88,10 @@ function applyTheme(theme, s = state.data.settings) {
   else delete root.dataset.theme;
   root.classList.toggle("fx-gold", !!s.fx?.fx_gold && (s.shopBought || []).includes("fx_gold"));
   try { localStorage.setItem("theme", root.dataset.theme || "auto"); } catch {}
-  const dark = ["dark", "midnight", "grape"].includes(theme) || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = dark ? "#0b1220" : "#f4f7fb"; });
+  // Browser bar color: the top of the page gradient, so nothing shows a seam.
+  const applied = root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const top = THEME_TOP[applied] || THEME_TOP.light;
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = top; });
 }
 
 function render() {

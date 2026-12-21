@@ -16,6 +16,7 @@ export function h(tag, attrs = {}, ...children) {
     if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (k === "class") el.className += (el.className ? " " : "") + v;
     else if (k === "html") el.innerHTML = v; // only used with our own static strings
+    else if (k === "value" && name !== "option") el.value = v; // a textarea ignores the value attribute
     else if (k in el && k !== "list" && typeof v !== "string") el[k] = v;
     else el.setAttribute(k, v === true ? "" : v);
   }
