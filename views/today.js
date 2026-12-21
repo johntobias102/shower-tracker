@@ -7,7 +7,7 @@ import { SHIELDS, POINTS, RINSE_ID, BADGES, eventFor } from "../config.js";
 import { put, setSetting } from "../db.js";
 import { addDays, parseKey, dateKey, isDaily, dueInfo, everyLabel, replaceInfo } from "../scoring.js";
 import { h, fmtDate, dragToClose } from "../ui.js";
-import { twistAction, rinseAllowed } from "./day.js";
+import { twistAction, rinseAllowed, liveClock, TIMER_STALE_MS } from "./day.js";
 import { unreadCount } from "./inbox.js";
 import { sceneFor } from "../scenes.js";
 
@@ -178,8 +178,28 @@ export function render(root, ctx) {
         h("span.sub", `Twist: ${todayDay.twist.text} ${r.star ? "· ⭐ done" : `· +${POINTS.eventStar} and a ⭐`}`),
         dueLine),
       // One tap: log the shower right here, then land on the day screen with its sheet.
-      showeredToday0 ? h("span", { "aria-hidden": "true" }, "›")
-        : h("button.quick-log", { onclick: (e) => { e.stopPropagation(); state.autoLog = today; openDay(today); } }, "🚿 Log"));
+      showeredToday0 || settings.showerTimer ? h("span", { "aria-hidden": "true" }, "›")
+        : h("div.quick-btns",
+            h("button.quick-log", { onclick: (e) => { e.stopPropagation(); state.autoLog = today; openDay(today); } }, "🚿 Log"),
+            h("button.quick-log.secondary", { "aria-label": "Start the shower timer", onclick: async (e) => {
+              e.stopPropagation();
+              await setSetting("showerTimer", { date: today, startedAt: new Date().toISOString() });
+              await refresh();
+            } }, "▶ Timer")));
+  }
+
+  // ---- A running shower timer: the clock, and End ----
+  let timerCard = null;
+  const tmr = settings.showerTimer;
+  if (tmr) {
+    const clock = h("b.timer-clock", "0:00");
+    liveClock(clock, tmr.startedAt);
+    const stale = Date.now() - new Date(tmr.startedAt).getTime() > TIMER_STALE_MS;
+    timerCard = h("div.event-card.timer-card", { onclick: () => openDay(tmr.date), role: "button", tabindex: "0" },
+      h("span.ev-emoji", { "aria-hidden": "true" }, "🚿"),
+      h("span.grow", h("b", "Shower running "), clock,
+        h("span.sub", stale ? "Still going? Open it to end it or log it without a length." : "Tap End when you're out.")),
+      h("button.quick-log", { onclick: (e) => { e.stopPropagation(); state.autoEnd = tmr.date; openDay(tmr.date); } }, "■ End"));
   }
 
   // ---- Sunday recap: the last 7 days, shown Sunday and Monday ----
@@ -285,7 +305,8 @@ export function render(root, ctx) {
   root.append(...[
     banner,
     top,
-    riskCard,
+    timerCard,
+    tmr ? null : riskCard,
     tonight,
     reviewCard,
     recap,

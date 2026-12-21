@@ -23,6 +23,27 @@ let undoTimer = null;
 let sheetShown = null;  // date whose sheet was on screen at the last render
 let sheetScroll = 0;
 let noteDraft = null;   // { date, text } typed but not saved yet
+let tick = null;        // the shower timer's 1-second clock
+
+// Shower timer: settings.showerTimer = { date, startedAt } while one runs, so it
+// survives closing the app. After an hour it asks "Still going?".
+export const TIMER_STALE_MS = 60 * 60e3;
+export const fmtElapsed = (ms) => {
+  const t = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(t / 60), sec = String(t % 60).padStart(2, "0");
+  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+// Keep an element showing the time since startedAt, once a second, while it's on screen.
+export function liveClock(el, startedAt) {
+  clearInterval(tick);
+  const start = new Date(startedAt).getTime();
+  el.textContent = fmtElapsed(Date.now() - start);
+  const id = setInterval(() => {
+    // Stop once the screen that showed it is gone.
+    if (!el.isConnected) { clearInterval(id); if (tick === id) tick = null; return; }
+    el.textContent = fmtElapsed(Date.now() - start);
+  }, 1000);
+  tick = id;
+}
 
 // Open the log sheet for a day (used by the calendar's door sheet too).
 export function openSheet(date) { sheetFor = date; }
@@ -76,11 +97,35 @@ export function render(root, { state, refresh, go, back }) {
       armUndo("Removed the shower");
       return save(entries.filter((e) => e !== last));
     }
+    return logShower(newEntry(SHOWER_ID));
+  }
+  // ---- Shower timer ----
+  const timer = settings.showerTimer?.date === date ? settings.showerTimer : null;
+  async function startTimer() {
+    await setSetting("showerTimer", { date, startedAt: new Date().toISOString() });
+    await refresh();
+  }
+  async function cancelTimer() {
+    await setSetting("showerTimer", null);
+    await refresh();
+  }
+  // End: log the shower at the start time with its real length. forgot: log it
+  // without a length (set it in the sheet).
+  async function endTimer(forgot = false) {
+    if (!timer) return;
+    const ms = Date.now() - new Date(timer.startedAt).getTime();
+    const e = newEntry(SHOWER_ID);
+    e.actualTime = timer.startedAt;
+    if (!forgot) { e.minutes = Math.max(1, Math.round(ms / 60000)); e.timedSecs = Math.round(ms / 1000); e.timed = true; }
+    await setSetting("showerTimer", null);
+    await logShower(e);
+  }
+  async function logShower(entry) {
     const before = dayRes.points;
     celebrate = { before };
     state.justOpened = date; // the calendar plays the door-opening animation
     const rinse = entries.find((e) => e.itemId === RINSE_ID); // a real shower replaces a quick rinse
-    await save([...entries.filter((e) => e !== rinse), newEntry(SHOWER_ID)]);
+    await save([...entries.filter((e) => e !== rinse), entry]);
     setTimeout(() => { if (state.tab === "day" && state.selectedDate === date && !sheetFor) { sheetFor = date; redraw(); } }, 700);
   }
   async function addSecondShower() {
@@ -158,27 +203,46 @@ export function render(root, { state, refresh, go, back }) {
   const doneCount = routine.filter((i) => doneIds.has(i.id)).length;
   const showerItem = items.find((i) => i.id === SHOWER_ID) || { name: "Shower", points: POINTS.shower || 50 };
 
-  // ---- Shower: a checklist row. Tap to log it; once logged, tap for its details. ----
-  const showerBtn = h("button.check.shower-check" + (showers.length ? ".done" : ""), {
-    onclick: () => { if (showers.length) { sheetFor = date; redraw(); } else toggleShower(); },
-    "aria-label": showers.length ? `${showerItem.name} logged. Tap for details.` : `Log ${showerItem.name}`,
-  },
-    h("span.box", { "aria-hidden": "true" }, showers.length ? "✓" : ""),
-    h("span.label", `🚿 ${showerItem.name}`,
-      h("span.sub", showers.length
-        ? `${fmtTimeShort(showerTime(showers[0]))}${showers.length > 1 ? " · twice" : ""} · tap for details`
-        : "Keeps your streak")),
-    h("span.pts", `+${showerItem.points}`));
-  const showerLi = h("li.check-li.shower-li", showerBtn,
-    h("button.gear-btn", { "aria-label": "Shower gear", "aria-expanded": String(gearFor === SHOWER_ID),
-      onclick: () => { gearFor = gearFor === SHOWER_ID ? null : SHOWER_ID; redraw(); } }, "🧴"));
+  // ---- Shower: a checklist row. Tap to log it; once logged, tap for its details.
+  // ▶ Timer starts a timed shower; while it runs the row shows the clock and tapping it ends it.
+  const running = !showers.length && timer;
+  const stale = running && Date.now() - new Date(timer.startedAt).getTime() > TIMER_STALE_MS;
+  let showerBtn;
+  if (running) {
+    const clock = h("b.timer-clock", "0:00");
+    liveClock(clock, timer.startedAt);
+    showerBtn = h("button.check.shower-check.running", { onclick: () => endTimer(), "aria-label": "End the shower timer and log it" },
+      h("span.box", { "aria-hidden": "true" }, "■"),
+      h("span.label", `🚿 ${showerItem.name} `, clock,
+        h("span.sub", stale ? `Still going? Started ${fmtTimeShort(new Date(timer.startedAt))}.` : `Started ${fmtTimeShort(new Date(timer.startedAt))} · tap to end`)),
+      h("span.pts", "End"));
+  } else {
+    showerBtn = h("button.check.shower-check" + (showers.length ? ".done" : ""), {
+      onclick: () => { if (showers.length) { sheetFor = date; redraw(); } else toggleShower(); },
+      "aria-label": showers.length ? `${showerItem.name} logged. Tap for details.` : `Log ${showerItem.name}`,
+    },
+      h("span.box", { "aria-hidden": "true" }, showers.length ? "✓" : ""),
+      h("span.label", `🚿 ${showerItem.name}`,
+        h("span.sub", showers.length
+          ? `${fmtTimeShort(showerTime(showers[0]))}${showers[0].minutes ? ` · ${showers[0].minutes} min` : ""}${showers.length > 1 ? " · twice" : ""} · tap for details`
+          : isToday ? "Keeps your streak · ▶ times it" : "Keeps your streak")),
+      h("span.pts", `+${showerItem.points}`));
+  }
+  const showerLi = h("li.check-li.shower-li" + (running ? ".timer-li" : ""), showerBtn,
+    running
+      ? h("div.timer-actions",
+          stale ? h("button.secondary", { onclick: () => endTimer(true) }, "Forgot to stop · log without length") : null,
+          h("button.ghost", { "aria-label": "Cancel the timer", onclick: cancelTimer }, "Cancel timer"))
+      : [!showers.length && isToday ? h("button.timer-btn", { "aria-label": "Start the shower timer", onclick: startTimer }, "▶") : null,
+         h("button.gear-btn", { "aria-label": "Shower gear", "aria-expanded": String(gearFor === SHOWER_ID),
+           onclick: () => { gearFor = gearFor === SHOWER_ID ? null : SHOWER_ID; redraw(); } }, "🧴")]);
 
   // ---- Light day: a weekly pass for days you can't shower ----
   const rinseEntry = entries.find((e) => e.itemId === RINSE_ID);
   const rinseOk = rinseAllowed(result, date);
   let rinseRow = null;
   const lateEnough = !isToday || new Date().getHours() >= 18;
-  if (!showers.length && (lateEnough || rinseEntry)) {
+  if (!showers.length && !timer && (lateEnough || rinseEntry)) {
     rinseRow = rinseEntry
       ? h("div.rinse-row.small", h("span.grow", dayRes.status === "rinsed" ? "🍃 Light day logged. Reward unlocked, streak held." : "🍃 Light day logged, but one already counted this week."),
           h("button.ghost", { onclick: () => save(entries.filter((e) => e !== rinseEntry)) }, "Undo"))
@@ -442,6 +506,11 @@ export function render(root, { state, refresh, go, back }) {
   if (state.autoLog === date) {
     state.autoLog = null;
     if (!showers.length) { toggleShower(); return; }
+  }
+  // Home's "■ End" button: end the running timer as soon as this screen opens.
+  if (state.autoEnd === date) {
+    state.autoEnd = null;
+    if (timer) { endTimer(); return; }
   }
 
   // Play the celebration after the screen is drawn.

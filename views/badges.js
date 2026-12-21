@@ -9,7 +9,7 @@ import { h, fmtDate, fmtNum, dragToClose } from "../ui.js";
 
 const GROUPS = [
   { name: "Streaks", ids: ["three_peat", "week_clean", "fortnight", "monthly", "century", "shield_saver", "rinse_saver", "comeback_kid", "punctual"] },
-  { name: "Showers", ids: ["first_rinse", "hundred", "double_dip", "live_here", "early_bird", "morning_person", "night_owl", "polar_bear", "steam_room", "speedrun", "speed_logger"] },
+  { name: "Showers", ids: ["first_rinse", "hundred", "double_dip", "live_here", "early_bird", "morning_person", "night_owl", "polar_bear", "steam_room", "speedrun", "on_the_clock", "speed_logger"] },
   { name: "Deep clean", ids: ["deep_clean", "squeaky", "spotless", "deep_month"] },
   { name: "Routine", ids: ["full_send", "routine_machine", "pearly_whites", "smooth", "ears_club", "groundskeeper", "skin_diary"] },
   { name: "Journal", ids: ["critic", "concert_hall", "mood_ring", "diarist"] },

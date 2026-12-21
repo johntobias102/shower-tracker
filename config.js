@@ -65,6 +65,7 @@ export const DEFAULT_SETTINGS = {
   customTags: [],         // [{ id, label }] tags the user adds in the log sheet
   editWindowBumped: false, // one-time move from the old default of 2 days to 3
   guidePrompt: true,      // offer the quick start when the app opens
+  showerTimer: null,      // { date, startedAt } while the shower timer runs
 };
 
 // Routines at or after this hour count toward Night Owl.
@@ -152,6 +153,7 @@ export const BADGES = [
   { id: "perfect_jan",    emoji: "🌟", tier: "legendary", name: "Perfect January", rule: "Earn all 31 stars in Fresh Start January" },
   { id: "steam_room",     emoji: "♨️", tier: "rare",      name: "Steam Room",      rule: "10 showers with hot water" },
   { id: "speedrun",       emoji: "⏱️", tier: "rare",      name: "Speedrun",        rule: "10 showers of 5 minutes or less" },
+  { id: "on_the_clock",   emoji: "⌛", tier: "common",    name: "On the Clock",    rule: "Time 10 showers with the timer" },
   { id: "mood_ring",      emoji: "💍", tier: "rare",      name: "Mood Ring",       rule: "Log 6 different moods" },
   { id: "diarist",        emoji: "📝", tier: "common",    name: "Shower Diarist", rule: "Write 10 notes" },
   { id: "rinse_saver",    emoji: "🍃", tier: "common",    name: "Saved by a Light Day", rule: "A light day holds your streak" },

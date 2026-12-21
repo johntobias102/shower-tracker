@@ -55,7 +55,7 @@ function summarize(state, start, end) {
   const { result, today } = state;
   const s = { elapsed: 0, showers: 0, showerDays: 0, points: 0, rated: 0, ratingSum: 0,
     am: 0, pm: 0, hours: new Array(24).fill(0), times: [], tags: {}, gear: {}, longest: 0, perDay: [],
-    minutes: [], cold: 0, hot: 0, ratings: [0, 0, 0, 0, 0], itemDays: {}, spend: {}, spendTotal: 0 };
+    minutes: [], lengths: [], cold: 0, hot: 0, ratings: [0, 0, 0, 0, 0], itemDays: {}, spend: {}, spendTotal: 0 };
   // Gear bought in this period, by category.
   for (const g of gear) for (const b of g.purchases || []) {
     if (b.date < start || b.date > end) continue;
@@ -84,7 +84,11 @@ function summarize(state, start, end) {
       if (isMorning(e, settings)) s.am++; else s.pm++;
       (e.tags || []).forEach((tg) => { s.tags[tg] = (s.tags[tg] || 0) + 1; });
       (e.gear || []).forEach((g) => { s.gear[g] = (s.gear[g] || 0) + 1; });
-      if (e.minutes) s.minutes.push(e.minutes);
+      if (e.minutes) {
+        s.minutes.push(e.minutes);
+        s.lengths.push({ min: e.minutes, am: isMorning(e, settings), timed: !!e.timed,
+          cold: e.temp === "cold" || (e.tags || []).includes("cold_finish") });
+      }
       if (e.temp === "cold") s.cold++;
       if (e.temp === "hot") s.hot++;
     }
@@ -313,6 +317,28 @@ export function render(root, ctx) {
   const firstDay = Object.keys(result.dayResults).sort()[0];
   const lv = result.level;
   const pct = Math.min(100, ((result.totalPoints - lv.min) / (lv.next - lv.min)) * 100);
+  // ---- Shower length: from the timer or the Length stepper ----
+  let lengthCard = null;
+  if (s.lengths.length) {
+    const L = s.lengths;
+    const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y.min, 0) / a.length) : null);
+    const mins = L.map((x) => x.min);
+    const am = L.filter((x) => x.am), pm = L.filter((x) => !x.am);
+    const cold = L.filter((x) => x.cold), warm = L.filter((x) => !x.cold);
+    const timed = L.filter((x) => x.timed).length;
+    const cell = (v, label) => h("div", h("b", v == null ? "—" : `${v} min`), h("span", label));
+    lengthCard = h("div.card.length-stats",
+      h("div.row", h("b.grow", "⏱️ Shower length"),
+        h("b", `${avg(L)} min`), trend(s.avgMin, ps.avgMin, { better: "down", digits: 0, unit: " min" })),
+      h("div.deep-grid",
+        cell(Math.min(...mins), "shortest"),
+        cell(Math.max(...mins), "longest"),
+        cell(avg(am), "morning"),
+        cell(avg(pm), "later")),
+      cold.length && warm.length ? h("p.small.muted", { style: "margin:8px 0 0" }, `Cold-finish showers average ${avg(cold)} min, others ${avg(warm)} min.`) : null,
+      h("p.small.muted", { style: "margin:6px 0 0" }, `${L.length} shower${L.length === 1 ? "" : "s"} with a length${timed ? `, ${timed} timed with ▶` : ""}. Tap ▶ on the shower row to time one.`));
+  }
+
   // ---- Deep cleans: shower and every item in one day ----
   const deeps = result.deepDates || [];
   const inP = (a, b) => deeps.filter((k) => k >= a && k <= b).length;
@@ -390,6 +416,7 @@ export function render(root, ctx) {
     tiles,
     goalCard,
     deepCard,
+    lengthCard,
     breakdown,
     spendCard,
     range === "year" ? calendar : heat,

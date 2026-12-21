@@ -79,6 +79,14 @@ Floss, Deodorant, Moisturize, Sunscreen (daily), Wash hair, Exfoliate, Trim
 nails, Trim eyebrows. Trim nose hair (every 14 days) ships on. The one-time
 `extrasAdded` migration adds them to existing checklists.
 
+## Shower timer
+
+`settings.showerTimer` holds `{ date, startedAt }` while a timer runs, so it
+survives closing the app. End logs a shower entry with `actualTime` = start,
+`minutes` (rounded, at least 1), `timedSecs` and `timed: true`. The Length
+stepper in the sheet still edits `minutes`. After `TIMER_STALE_MS` (1 hour)
+the row and Home card ask "Still going?".
+
 ## Deep clean
 
 A day with a shower and every active checklist item done, daily or not, is a
@@ -144,6 +152,7 @@ Several pushes in one sitting count as one version.
 
 | Version | What changed |
 |---|---|
+| 1.12.0 | Shower timer: ▶ on the shower row or Home starts it, the clock keeps running if the app closes, End logs the shower at the start time with its real length. After an hour it asks "Still going?" with Forgot to stop (logs without a length) and Cancel. Stats card for shower length (shortest, longest, morning vs later, cold finish vs others). New badge On the Clock (10 timed showers). |
 | 1.11.1 | Shower sheet no longer flashes and re-slides on every tap, keeps its scroll position, and a note being typed survives other taps; saved notes show again when the sheet reopens. The page now runs under the status bar (no darker strip at the top), and the browser bar color follows the theme. |
 | 1.11.0 | Gear rebuilt: New gear page with Save always on screen (and Enter saves), one page per item instead of the crowded fold-out, ＋ and 📷 next to the title. Checklist switches to track items on or off, plus a link from the day screen. New item Trim nose hair, and eight extras (off by default). Quick start guide, offered on launch, with an off switch in Settings. |
 | 1.10.0 | Year in review (Wrapped) with share image and next year's goal; points shop (themes, confetti, gold checks; spending never lowers your level); due and late items on Home, not-due items folded on the day screen; one progress bar for the full routine and deep clean; deep cleans on the calendar, in Build (gold glow), badges (Squeaky Clean, Spotless, Deep Month), Stats and the weekly recap; item streaks; per-item heatmap; spending as bought or used; how long each piece of gear lasts, uses and cost per use; loofah change reminder; skin photo compare; Undo bar; inbox Mark all read; backup warning after 30 days. |

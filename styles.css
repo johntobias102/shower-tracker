@@ -928,3 +928,19 @@ input.gear-search { width: 100%; margin: 4px 0 12px; border-radius: 12px; }
 .guide-dots span.on { background: var(--accent); width: 18px; border-radius: 4px; }
 .guide-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .guide-ask { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+/* Shower timer */
+.timer-btn { margin: 8px 0; min-width: 48px; padding: 0 10px; background: var(--accent); color: var(--on-accent); border-radius: var(--radius); font-size: 17px; white-space: nowrap; }
+.shower-li .gear-btn + .timer-btn, .shower-li .timer-btn + .gear-btn { margin-left: 0; }
+.shower-check.running { border-color: #fde68a; box-shadow: 0 0 0 2px rgba(253,230,138,.45) inset; }
+.shower-check.running .box { background: #fde68a; color: #1e3a8a; border-color: transparent; font-size: 12px; }
+.shower-check.running .pts { font-weight: 800; color: #fde68a; }
+.timer-clock { font-variant-numeric: tabular-nums; }
+.quick-btns { display: flex; flex-direction: column; gap: 6px; }
+.timer-card { border-color: #fde68a; }
+.timer-card .timer-clock { font-size: 20px; }
+.length-stats .deep-grid { grid-template-columns: repeat(4, 1fr); }
+.length-stats .deep-grid b { font-size: 17px; white-space: nowrap; }
+.timer-li { flex-wrap: wrap; }
+.timer-li > .shower-check { flex: 1 1 100%; }
+.timer-actions { flex: 1 1 100%; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.timer-actions button { min-height: 38px; font-size: 15px; }

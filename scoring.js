@@ -118,7 +118,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
   const count = (id, key) => { badgeCounts[id] = (badgeCounts[id] || 0) + 1; earn(id, key); };
   const tagCounts = {}, gearUse = {}, gearLast = {};
   const moodCounts = {}, tempCounts = {}, minutesList = [];
-  let coldCount = 0, shortCount = 0, noteCount = 0, lastRinse = null;
+  let coldCount = 0, shortCount = 0, noteCount = 0, timedCount = 0, lastRinse = null;
   const rinseDates = [], shieldDates = [];
 
   for (let key = keys[0]; key <= today; key = addDays(key, 1)) {
@@ -171,6 +171,8 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
       if (s0.mood) moodCounts[s0.mood] = (moodCounts[s0.mood] || 0) + 1;
       if (s0.temp) tempCounts[s0.temp] = (tempCounts[s0.temp] || 0) + 1;
       if (s0.minutes) { minutesList.push(s0.minutes); if (s0.minutes <= 5) shortCount += 1; }
+      timedCount += showers.filter((e) => e.timed).length;
+      if (timedCount >= 10) earn("on_the_clock", key);
       if ((s0.note || "").trim()) noteCount += 1;
       if (showers.some((e) => e.temp === "cold" || (e.tags || []).includes("cold_finish"))) coldCount += 1;
       if (coldCount >= 10) earn("polar_bear", key);
@@ -307,7 +309,7 @@ export function computeAll({ items, days, skinChecks = [], settings = {}, gear =
     smooth: [shaveCount, 10], ears_club: [earsCount, 10], skin_diary: [skinChecks.length, 4], hundred: [totalShowers, 100],
     polar_bear: [coldCount, 10], concert_hall: [tagCounts.singing || 0, 10], critic: [ratedCount, 30],
     gearhead: [gear.filter((g) => !g.retired).length, 5], loyal: [maxGear, 30], punctual: [punctualRun, 7],
-    steam_room: [tempCounts.hot || 0, 10], speedrun: [shortCount, 10], mood_ring: [Object.keys(moodCounts).length, 6],
+    steam_room: [tempCounts.hot || 0, 10], speedrun: [shortCount, 10], on_the_clock: [timedCount, 10], mood_ring: [Object.keys(moodCounts).length, 6],
     diarist: [noteCount, 10], deep_clean: [deepCount, 1], squeaky: [deepCount, 5], spotless: [deepCount, 10],
     deep_month: [deepByMonth[today.slice(0, 7)] || 0, 4], groundskeeper: [groomCount, 10],
   };
